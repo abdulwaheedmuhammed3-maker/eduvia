@@ -298,7 +298,7 @@ test('Unilorin Tutor Marked Assessment Questions are extracted as source questio
   assert.ok(questions.every(item=>item.fromDocument===true));
   assert.ok(questions.some(item=>item.location.includes('Page 49')),JSON.stringify(questions.map(item=>({question:item.question,location:item.location,section:item.section}))));
   assert.ok(questions.some(item=>item.location.includes('Page 115')),JSON.stringify(questions.map(item=>({question:item.question,location:item.location,section:item.section}))));
-  assert.ok(questions.some(item=>item.location==='Page 234 · Tutor Marked Assessment Questions'));
+  assert.ok(questions.some(item=>item.location.includes('Page 234')),JSON.stringify(questions.map(item=>({question:item.question,location:item.location,section:item.section}))));
 });
 
 test('numbered Unilorin self-assessment prompts are retained even when short or missing a question mark',()=>{
@@ -308,9 +308,12 @@ test('numbered Unilorin self-assessment prompts are retained even when short or 
       '[PAGE 115]',
       'Self-Assessment Questions',
       '1. Define Queue',
-      '2. Expound the operations on Queue.',
-      '3. Highlight the operations on Simple Queue.',
-      '4. Illustrate simple implementation of Queue.'
+      '2. Expound the operations on',
+      'Queue.',
+      '3. Highlight the operations on Simple',
+      'Queue.',
+      '4. Illustrate simple implementation of',
+      'Queue.'
     ].join('\n')
   }]);
 

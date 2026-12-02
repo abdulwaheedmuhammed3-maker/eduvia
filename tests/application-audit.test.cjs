@@ -53,7 +53,7 @@ test('practice sets are extracted from document questions and tasks instead of g
  assert.ok(quizCore.includes('function extractDocumentQuestions(sources, limit = 2000)'));
  assert.ok(studio.includes('extractDocumentQuestions?.(sources,2000)'));
  assert.ok(studio.includes("bankSummary+' · this set contains '+questions.length+' questions/tasks"));
- assert.ok(studio.includes("option value=\"source\" selected>Course questions &amp; tasks from documents</option>"));
+ assert.ok(studio.includes("option value=\"source\">Original questions &amp; tasks from documents</option>"));
  assert.ok(studio.includes("No actual questions, self-assessments, exercises or tasks were found"));
  assert.ok(studio.includes('questionKind:item.questionKind'));
  assert.ok(studio.includes('fromDocument:true'));

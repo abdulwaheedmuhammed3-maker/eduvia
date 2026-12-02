@@ -528,7 +528,8 @@ test('assessment-style questions are generated from course facts and assessment 
  assert.ok(intelligence.includes('Do not assume a national curriculum, country, examination board or regional convention.'));
  assert.ok(intelligence.includes('Assessment examples are style references only.'));
  assert.ok(intelligence.includes('different questions about the supplied course facts.'));
- assert.ok(intelligence.includes('evidenceId'));
+ assert.ok(intelligence.includes('const evidenceItems = Array.isArray(raw && raw.evidence)'));
+ assert.ok(intelligence.includes('normalizedFact.includes(normalizedQuote)'));
  assert.ok(intelligence.includes('styleExampleId'));
  assert.ok(intelligence.includes('generatedInAssessmentStyle: true'));
  assert.ok(intelligence.includes('not official examination questions'));

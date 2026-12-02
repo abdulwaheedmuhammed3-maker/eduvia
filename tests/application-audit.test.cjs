@@ -50,7 +50,7 @@ test('study practice defaults to source-grounded objective questions with four c
  assert.ok(studio.includes("questionStyle')?.value||'mcq'"));
  assert.ok(studio.includes('data-action="check-practice"'));
  assert.ok(studio.includes('function checkPracticeAnswers()'));
- assert.ok(quizCore.includes('options.length === 4'));
+ assert.ok(quizCore.includes('options.length !== 4'));
  assert.ok(quizCore.includes('correctOption'));
  assert.ok(quizCore.includes('citation:'));
 });
@@ -106,7 +106,7 @@ test('changed assets are versioned identically in HTML and the new offline cache
  assert.ok(html.includes('ai-tutor.css?v=ai-tutor-1'));
  assert.ok(sw.includes('./ai-tutor.js?v=ai-tutor-1'));
  assert.ok(sw.includes('./ai-tutor.css?v=ai-tutor-1'));
- assert.ok(workerCacheVersion(sw)==='eduvia-v109-ai-tutor-google');
+ assert.ok(workerCacheVersion(sw)==='eduvia-v110-quality-objective-questions');
 });
 function workerCacheVersion(source){return source.match(/const CACHE = '([^']+)'/)?.[1]||''}
 

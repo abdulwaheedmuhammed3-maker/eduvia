@@ -133,7 +133,7 @@
     return output;
   }
 
-  const QUESTION_SECTION_RE = /^(?:self[-\s]?assessment questions?|review questions?|revision questions?|tutorial questions?|practice questions?|questions for discussion|discussion questions?|end[-\s]?of[-\s]?unit questions?|exercise(?:s)?|assignment(?:s)?|activities|tasks|problems?|problem set|test your understanding|check your understanding|assessment questions?)(?:\b|[\s:()[\]0-9.-])/i;
+  const QUESTION_SECTION_RE = /^(?:self[-\s]?assessment questions?|review questions?|revision questions?|tutorial questions?|practice questions?|questions? for (?:review|discussion)|discussion questions?|end[-\s]?of[-\s]?unit questions?|chapter review questions?|review exercises?|exercise(?:s)?|assignment(?:s)?|activities|tasks|problems?|problem set|homework|practical exercises?|programming exercises?|test your understanding|check your understanding|assessment questions?)(?:\b|[\s:().\d-])/i;
   const QUESTION_START_RE = /^(?:what|why|how|which|when|where|who|whom|whose)\b/i;
   const TASK_START_RE = /^(?:define|explain|describe|discuss|list|state|mention|identify|differentiate|distinguish|compare|contrast|enumerate|illustrate|outline|give|write|draw|construct|design|calculate|solve|show|demonstrate|trace|develop|implement|evaluate|analyse|analyze|examine|justify|specify|name|suggest|indicate|find|prove|tabulate|complete|perform|prepare|classify|summarise|summarize|derive|compute|select|choose|arrange|convert|briefly|using|suppose|assume|consider|create|formulate|propose|investigate|measure|record|plot|sketch)\b/i;
   const PROMPT_LEAD_SOURCE = '(?:what|why|how|which|when|where|who|whom|whose|define|explain|describe|discuss|list|state|mention|identify|differentiate|distinguish|compare|contrast|enumerate|illustrate|outline|give|write|draw|construct|design|calculate|solve|show|demonstrate|trace|develop|implement|evaluate|analyse|analyze|examine|justify|specify|name|suggest|indicate|find|prove|tabulate|complete|perform|prepare|classify|summarise|summarize|derive|compute|select|choose|arrange|convert|briefly|using|suppose|assume|consider|create|formulate|propose|investigate|measure|record|plot|sketch)';
@@ -149,7 +149,7 @@
 
   function stripQuestionPrefix(value) {
     const text = String(value || '').trim();
-    const prefix = text.match(/^(?:(?:question|q|saq|task|activity|exercise|assignment)\s*(?:no\.?\s*)?[\w.-]*\s*[:.)-]\s*|(?:\d{1,2}(?:\.\d+)*[.)]\s*))/i);
+    const prefix = text.match(/^(?:(?:question|q|saq|task|activity|exercise|assignment)\s*(?:no\.?\s*)?[\w.-]*\s*[:.)–—-]\s*|(?:\d{1,2}(?:\.\d+)*[.)]\s*))/i);
     return {
       text: prefix ? text.slice(prefix[0].length).trim() : text,
       numbered: !!prefix,
@@ -158,7 +158,10 @@
   }
 
   function isQuestionSectionHeading(value) {
-    return QUESTION_SECTION_RE.test(String(value || '').replace(/^\s*(?:unit\s+\d+\s*[:.-]\s*)?/i, '').trim());
+    const text=String(value || '').replace(/^\s*(?:unit\s+\d+\s*[:.-]\s*)?/i, '').trim();
+    const prefixed=stripQuestionPrefix(text);
+    if(prefixed.numbered&&(QUESTION_START_RE.test(prefixed.text)||TASK_START_RE.test(prefixed.text)))return false;
+    return QUESTION_SECTION_RE.test(text);
   }
 
   function isLikelyOtherHeading(value) {

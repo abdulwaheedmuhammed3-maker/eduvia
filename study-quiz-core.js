@@ -157,6 +157,19 @@
     return inferLeadingConcept(sentence);
   }
 
+  function makeDescription(sentence, concept) {
+    const escaped = String(concept).replace(/[.*+?^${}()|[\]\\]/g, '\\  function stableHash(value) {');
+    let description = String(sentence || '').replace(new RegExp(escaped, 'i'), '');
+    description = description
+      .replace(/^\s*[,;:—–-]+\s*/, '')
+      .replace(/^\s*(?:is|are|was|were|means|refers?\s+to|defined\s+as)\b\s*/i, '')
+      .replace(/^\s*[,;:—–-]+\s*/, '')
+      .replace(/[.!?]+\s*$/, '')
+      .trim();
+    if (description.length < 18 || description.length > 240) return '';
+    return description.charAt(0).toLocaleLowerCase() + description.slice(1);
+  }
+
   function stableHash(value) {
     let hash = 2166136261;
     for (let index = 0; index < value.length; index += 1) {
@@ -179,9 +192,10 @@
     if (!question || question.qualityVersion !== 2) return false;
     const prompt = String(question.prompt || question.question || '').trim();
     const options = Array.isArray(question.options) ? question.options : [];
-    if (!/^Which of the following statements best describes .+\?$/i.test(prompt)) return false;
+    if (!/^Which concept is best described by this statement\? “.+”$/i.test(prompt)) return false;
+    if (/_{3,}|\bpublication\b|\bterms? of use\b|\bopen access repository\b/i.test(prompt)) return false;
     if (options.length !== 4 || new Set(options.map(normalize)).size !== 4) return false;
-    if (!options.every(option => typeof option === 'string' && isAcademicFactSentence(option))) return false;
+    if (!options.every(option => cleanConcept(option) && normalize(option) === normalize(cleanConcept(option)))) return false;
     if (!Number.isInteger(question.correctOption) || question.correctOption < 0 || question.correctOption > 3) return false;
     return normalize(options[question.correctOption]) === normalize(question.answer);
   }
@@ -254,11 +268,13 @@
       }
       if (selectedDistractors.length !== 3) return;
 
-      const correctAnswer = item.sentence;
-      const rawOptions = [correctAnswer, ...selectedDistractors.map(candidate => candidate.sentence)];
+      const description = makeDescription(item.sentence, item.concept);
+      if (!description) return;
+      const correctAnswer = item.concept;
+      const rawOptions = [correctAnswer, ...selectedDistractors.map(candidate => candidate.concept)];
       const options = shuffled(rawOptions, item.source + ':' + item.location + ':' + factIndex + ':' + item.sentence);
       const correctOption = options.findIndex(option => normalize(option) === normalize(correctAnswer));
-      const prompt = 'Which of the following statements best describes ' + item.concept + '?';
+      const prompt = 'Which concept is best described by this statement? “' + description + '”';
       const question = {
         prompt,
         question: prompt,

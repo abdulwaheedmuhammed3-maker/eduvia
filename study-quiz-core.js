@@ -143,7 +143,7 @@
     if (!text) return true;
     if (ADMIN_PATTERNS.some(pattern => pattern.test(text))) return true;
     if (/^(?:DATA STRUCTURE AND ALGORITHM|COURSE MATERIAL|LECTURE NOTES?|STUDY MATERIAL)(?:\s|$)/i.test(text)) return true;
-    if (/\b(?:published by|first printed|reprint\s*:|email\s*:|website\s*:|available in open access|creative commons|attribution-sharealike|centre for open and distance learning|university of ilorin)\b/i.test(text)) return true;
+    if (/\b(?:published by|first printed|reprint\s*:|email\s*:|website\s*:|available in open access|creative commons|attribution-sharealike|centre for open and distance learning|university of ilorin|development team|authoring team|team oluwasago)\b/i.test(text)) return true;
     return false;
   }
 
@@ -177,7 +177,8 @@
       .replace(new RegExp('([!?]|(?<!\\d)\\.)\\s+(?=(?:\\d{1,2}(?:\\.\\d+)*[.)]\\s*)?' + lead + '\\b)', 'gi'), '$1\n')
       .replace(new RegExp('\\s+(?=\\d{1,2}(?:\\.\\d+)*[.)]\\s*(?:' + lead + ')\\b)', 'gi'), '\n')
       .replace(/\s+(?=(?:question|q|saq|task|activity|exercise|assignment)\s*(?:no\.?\s*)?[\w.-]*\s*[:.)-])/gi, '\n')
-      .replace(/\s+(?=(?:self[-\s]?assessment questions?|review questions?|revision questions?|tutorial questions?|practice questions?|questions for discussion|discussion questions?|end[-\s]?of[-\s]?unit questions?|exercises?|assignments?|activities|tasks?|problems?|problem set|test your understanding|check your understanding|assessment questions?)\b)/gi, '\n');
+      .replace(/\s+(?=(?:self[-\s]?assessment questions?|review questions?|revision questions?|tutorial questions?|practice questions?|questions for discussion|discussion questions?|end[-\s]?of[-\s]?unit questions?|exercises?|assignments?|activities|tasks?|problems?|problem set|test your understanding|check your understanding|assessment questions?)\b)/gi, '\n')
+      .replace(new RegExp('((?:self[-\\s]?assessment questions?|review questions?|revision questions?|tutorial questions?|practice questions?|questions for discussion|discussion questions?|end[-\\s]?of[-\\s]?unit questions?|exercises?|assignments?|activities|tasks?|problems?|problem set|test your understanding|check your understanding|assessment questions?))\\s*(?=(?:\\d{1,2}[.)]\\s*)?' + lead + '\\b)', 'gi'), '$1\\n');
     return text.split(/\n+/).map(line => line.trim()).filter(Boolean);
   }
 
@@ -277,7 +278,7 @@
         const candidate = stripped.text;
         const questionLead = QUESTION_START_RE.test(candidate);
         const taskLead = TASK_START_RE.test(candidate);
-        const isQuestion = questionLead && /\?/.test(candidate);
+        const isQuestion = questionLead && (/\?/.test(candidate) || stripped.numbered || inQuestionSection);
         const isTask = taskLead && (stripped.numbered || inQuestionSection || /\?$/.test(candidate));
 
         if (isQuestion || isTask) {

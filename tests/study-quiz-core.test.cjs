@@ -467,3 +467,21 @@ test('a repeated question is represented once but retains every page occurrence 
   assert.match(questions[0].citation,/Page 49/);
   assert.match(questions[0].citation,/Page 48/);
 });
+
+
+test('whole-document scan captures problem statements beginning with Given',()=>{
+  const questions=core.extractDocumentQuestions([{
+    name:'CSC 317_CSC 301.pdf',
+    text:[
+      '[PAGE 265]',
+      '[SECTION: Unit 13: Hashing Table and Hashing Algorithm]',
+      'Tutor Marked Assessment Questions',
+      'Given an array of characters, give an algorithm for removing the duplicates.',
+      'Given two arrays of unordered numbers, check whether both arrays have the same set of numbers.'
+    ].join('\n')
+  }]);
+  assert.equal(questions.length,2);
+  assert.ok(questions.some(item=>item.question.startsWith('Given an array of characters')));
+  assert.ok(questions.some(item=>item.question.startsWith('Given two arrays of unordered numbers')));
+  assert.ok(questions.every(item=>item.page==='265'));
+});

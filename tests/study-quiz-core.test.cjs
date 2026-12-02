@@ -458,8 +458,8 @@ test('whole-document scan includes activity match tasks and questions asked outs
 
 test('a repeated question is represented once but retains every page occurrence in the whole-document bank',()=>{
   const questions=core.extractDocumentQuestions([
-    {name:'CSC 317_CSC 301.pdf',text:'[PAGE 49]\\nTutor Marked Assessment\\nDefine Data Structure.'},
-    {name:'CSC 317_CSC 301.pdf',text:'[PAGE 48]\\nSelf-Assessment\\nDefine Data Structure.'}
+    {name:'CSC 317_CSC 301.pdf',text:['[PAGE 49]','Tutor Marked Assessment','Define Data Structure.'].join('\\n')},
+    {name:'CSC 317_CSC 301.pdf',text:['[PAGE 48]','Self-Assessment','Define Data Structure.'].join('\\n')}
   ]);
   assert.equal(questions.length,1);
   assert.deepEqual(questions[0].occurrences.map(item=>item.page),['49','48']);

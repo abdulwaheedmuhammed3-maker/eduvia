@@ -72,7 +72,7 @@ test('recorded lecture notes expose AI summaries through the configured intellig
   const source = fs.readFileSync(require.resolve('../lecture-intelligence.js'), 'utf8');
   assert.ok(source.includes('data-lecture-action="ai-summary"'));
   assert.ok(source.includes('root.eduIntelligenceClient?.summarizeLecture'));
-  assert.ok(source.includes('record.aiSummary=result.summary'));
+  assert.ok(source.includes('record.aiSummary=finalResult.summary'));
   assert.ok(source.includes('Review this AI-generated summary against the original lecture material.'));
 });
 

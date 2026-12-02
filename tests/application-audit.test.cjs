@@ -514,8 +514,8 @@ test('Play defaults to course-specific assessment-style practice and keeps origi
  assert.ok(selector.includes('value="source"'));
  assert.ok(studio.includes('buildAssessmentStyleProfile(bank)'));
  assert.ok(studio.includes('generateAssessmentPractice({'));
- assert.ok(studio.includes('generatedInAssessmentStyle:true')===false);
- assert.ok(studio.includes('generatedInAssessmentStyle:true')===false || studio.includes('generatedInAssessmentStyle:true'));
+ assert.ok(studio.includes('generatedInAssessmentStyle?'));
+ assert.ok(intelligence.includes('generatedInAssessmentStyle: true'));
  assert.ok(studio.includes('ASSESSMENT-STYLE PRACTICE'));
  assert.ok(studio.includes('Original questions &amp; tasks from documents'));
 });

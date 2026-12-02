@@ -158,7 +158,22 @@
   }
 
   function makeDescription(sentence, concept) {
-    const escaped = String(concept).replace(/[.*+?^${}()|[\]\\]/g, '\\  function stableHash(value) {');
+    const source = String(sentence || '');
+    const term = String(concept || '');
+    const index = source.toLocaleLowerCase().indexOf(term.toLocaleLowerCase());
+    if (index < 0) return '';
+    let description = source.slice(0, index) + source.slice(index + term.length);
+    description = description
+      .replace(/^\s*[,;:—–-]+\s*/, '')
+      .replace(/^\s*(?:is|are|was|were|means|refers?\s+to|defined\s+as)\b\s*/i, '')
+      .replace(/^\s*[,;:—–-]+\s*/, '')
+      .replace(/[.!?]+\s*$/, '')
+      .trim();
+    if (description.length < 18 || description.length > 240) return '';
+    return description.charAt(0).toLocaleLowerCase() + description.slice(1);
+  }
+
+  function stableHash(value) {');
     let description = String(sentence || '').replace(new RegExp(escaped, 'i'), '');
     description = description
       .replace(/^\s*[,;:—–-]+\s*/, '')

@@ -160,3 +160,87 @@ test('clear definitions can produce concept questions even when topic tags were 
   assert.ok(questions.some(question => core.normalize(question.concept) === 'arrays'));
   assert.ok(questions.some(question => core.normalize(question.concept) === 'linked lists'));
 });
+
+
+test('document question extraction uses actual self-assessment questions and preserves page citations',()=>{
+  const questions=core.extractDocumentQuestions([{
+    id:'material-1',
+    name:'CSC 317 course notes.pdf',
+    text:[
+      '[SOURCE: CSC 317 course notes.pdf]',
+      '[PAGE 104]',
+      '[SECTION: Unit 3: Queue]',
+      'Self-Assessment Questions',
+      '1. What are the basic operations performed on a queue?',
+      '2. Explain how enqueue and dequeue operations work.',
+      '[PAGE 105]',
+      '3. Trace the queue after inserting A, B and C, then removing one item.'
+    ].join('\n')
+  }],10);
+
+  assert.equal(questions.length,3);
+  assert.equal(questions[0].question,'What are the basic operations performed on a queue?');
+  assert.equal(questions[0].questionKind,'question');
+  assert.equal(questions[1].question,'Explain how enqueue and dequeue operations work.');
+  assert.equal(questions[1].questionKind,'task');
+  assert.equal(questions[2].question,'Trace the queue after inserting A, B and C, then removing one item.');
+  assert.equal(questions[0].location,'Page 104 · Unit 3: Queue');
+  assert.equal(questions[2].location,'Page 105 · Unit 3: Queue');
+  assert.equal(questions[0].citation,'CSC 317 course notes.pdf · Page 104 · Unit 3: Queue');
+  assert.equal(questions[0].fromDocument,true);
+});
+
+test('document question extraction finds assignments and practical programming tasks',()=>{
+  const questions=core.extractDocumentQuestions([{
+    name:'Programming exercises.pdf',
+    text:[
+      '[PAGE 32]',
+      'Assignment',
+      '1. Write a program to implement a stack using an array.',
+      '2. Compare a singly linked list with a doubly linked list.',
+      '3. Draw a binary search tree for the supplied sequence of values.'
+    ].join('\n')
+  }]);
+
+  assert.equal(questions.length,3);
+  assert.match(questions[0].question,/Write a program to implement a stack/);
+  assert.equal(questions[0].questionKind,'task');
+  assert.match(questions[1].question,/Compare a singly linked list/);
+  assert.match(questions[2].question,/Draw a binary search tree/);
+});
+
+test('course-cover pages, author credits and repository legal notices never become source questions',()=>{
+  const material=[
+    '[PAGE 1]',
+    'DATA STRUCTURE AND ALGORITHM CSC 317',
+    'Published by the Centre for Open and Distance Learning, University of Ilorin, Nigeria.',
+    'E-mail: codl@unilorin.edu.ng Website: https://uilcodl.unilorin.edu.ng First Printed: 2021 Reprint: 2025.',
+    'This publication is available in Open Access under the Attribution-ShareAlike-4.0 license.',
+    'By using the content of this publication, the users accept to be bound by the terms of use of the CODL Unilorin Open Access Repository.',
+    'DATA STRUCTURE AND ALGORITHM iii Content Authoring Course Development Team Oluwasago S. Ayodeji, Ph.D.'
+  ].join('\n');
+
+  assert.deepEqual(core.extractDocumentQuestions([{name:'CSC 317.pdf',text:material}]),[]);
+});
+
+test('ordinary definitions and generic AI prompts are not mistaken for questions in the source',()=>{
+  const material=[
+    '[PAGE 18]',
+    'A queue is an abstract data type that stores elements in a first-in-first-out order.',
+    'The following are the basic operations performed on a queue.',
+    'Using the cited passage, explain the idea in your own words, give an example from your course and state why it matters.',
+    'Explain this idea from your course material in your own words.'
+  ].join('\n');
+
+  assert.deepEqual(core.extractDocumentQuestions([{name:'CSC 317.pdf',text:material}]),[]);
+});
+
+test('source question extraction de-duplicates repeated question text across pages and files',()=>{
+  const sources=[
+    {name:'Notes A.pdf',text:'[PAGE 5]\nSelf-Assessment Questions\n1. Define a queue and state its main property.'},
+    {name:'Notes B.pdf',text:'[PAGE 12]\nReview Questions\n1. Define a queue and state its main property.'}
+  ];
+  const questions=core.extractDocumentQuestions(sources);
+  assert.equal(questions.length,1);
+  assert.equal(questions[0].question,'Define a queue and state its main property.');
+});

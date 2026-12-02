@@ -14,6 +14,8 @@ const worker=read('notifications-worker/src/index.js');
 const workflow=read('.github/workflows/validate.yml');
 const html=read('index.html');
 const sw=read('service-worker.js');
+const androidWorkflow=read('.github/workflows/build-android.yml');
+const mavenMirror=read('scripts/eduvia-maven-central.init.gradle');
 
 test('course and timetable category backup handlers share the same IIFE scope',()=>{
  const exportAt=feature.indexOf('function exportCategoryBackup(kind)');
@@ -482,4 +484,20 @@ test('practice scans the full imported document, including all page markers, and
  assert.ok(studio.includes("' document pages · found '+questionBank.length+' unique questions/tasks across '"));
  assert.ok(quizCore.includes('if(inActivity){'));
  assert.ok(studio.includes('function generatePractice()'));
+});
+
+
+test('Android APK workflow avoids Maven Central rate-limit failures with a mirror, Gradle cache and bounded retries',()=>{
+ assert.ok(androidWorkflow.includes('scripts/eduvia-maven-central.init.gradle'));
+ assert.ok(androidWorkflow.includes('uses: actions/cache@v4'));
+ assert.ok(androidWorkflow.includes('~/.gradle/caches'));
+ assert.ok(androidWorkflow.includes('--max-workers=2'));
+ assert.ok(androidWorkflow.includes('for attempt in 1 2 3'));
+ assert.ok(mavenMirror.includes('https://maven-central.storage-download.googleapis.com/maven2/'));
+ assert.ok(mavenMirror.includes('repositories.addFirst(mirror)'));
+ assert.ok(mavenMirror.includes('gradle.beforeSettings'));
+ assert.ok(mavenMirror.includes('gradle.settingsEvaluated'));
+ assert.ok(mavenMirror.includes('gradle.beforeProject'));
+ assert.ok(androidWorkflow.includes("if: github.event_name == 'pull_request' || github.ref != 'refs/heads/main'"));
+ assert.ok(androidWorkflow.includes('EDUVIA_ANDROID_KEYSTORE_BASE64'));
 });

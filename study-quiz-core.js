@@ -168,6 +168,7 @@
     const text = String(value || '').trim();
     if (!text || text.length > 100 || /[.!?]$/.test(text)) return false;
     if (/^(?:unit|module|chapter|topic|lecture)\s+\d+/i.test(text)) return true;
+    if (/^(?:summary|further reading|references?|reference books|bibliography|introduction|conclusion|learning outcomes|main content|assessment and grading|requirements for success)$/i.test(text)) return true;
     const letters = text.replace(/[^A-Za-z]/g, '');
     return letters.length >= 8 && letters === letters.toLocaleUpperCase();
   }

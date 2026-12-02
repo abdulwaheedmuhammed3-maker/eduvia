@@ -1,0 +1,32 @@
+// Put Google's hosted Maven Central mirror first for CI builds. Keep Google's
+// Android repository and Maven Central itself available as fallbacks.
+def addEduviaMavenCentralMirror = { repositories ->
+    if (repositories.find { it.name == 'EduviaGoogleMavenCentralMirror' } == null) {
+        def mirror = repositories.maven {
+            name = 'EduviaGoogleMavenCentralMirror'
+            url = uri('https://maven-central.storage-download.googleapis.com/maven2/')
+        }
+        repositories.remove(mirror)
+        repositories.addFirst(mirror)
+    }
+}
+
+// Settings plugin requests are resolved from pluginManagement repositories.
+gradle.beforeSettings { settings ->
+    addEduviaMavenCentralMirror(settings.pluginManagement.repositories)
+}
+
+// Application and Android build dependencies use dependencyResolutionManagement
+// in current Capacitor-generated projects.
+gradle.settingsEvaluated { settings ->
+    try {
+        addEduviaMavenCentralMirror(settings.dependencyResolutionManagement.repositories)
+    } catch (MissingPropertyException ignored) {
+        // Older Gradle settings without centralized dependency repositories.
+    }
+}
+
+// Android Gradle Plugin and Google Services are resolved from buildscript classpaths.
+gradle.beforeProject { project ->
+    addEduviaMavenCentralMirror(project.buildscript.repositories)
+}

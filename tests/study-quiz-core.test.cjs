@@ -261,3 +261,90 @@ test('bracketed SAQ labels and unpunctuated question stems are extracted from co
   assert.equal(questions[0].question,'What are the basic operations performed on a queue');
   assert.equal(questions[1].question,'Explain the difference between enqueue and dequeue.');
 });
+
+
+test('Unilorin Tutor Marked Assessment Questions are extracted as source questions, including short stems',()=>{
+  const questions=core.extractDocumentQuestions([{
+    name:'CSC 317_CSC 301.pdf',
+    text:[
+      '[PAGE 49]',
+      'Tutor Marked Assessment Questions',
+      'Define Data Structure.',
+      'Enumerate two (2) categories of Data Structures.',
+      'What are Data Types?',
+      'State the two types of non-primitive data types.',
+      'Enumerate Linear Data Structure.',
+      '[PAGE 115]',
+      'Tutor Marked Assessment Questions',
+      'What is ADT Queue?',
+      'Enumerate the operations on queue.',
+      'Implement the operations on queue using Array.',
+      'Implement the operations on queue using linked list.',
+      'List three applications of queue.',
+      '[PAGE 234]',
+      'Tutor Marked Assessment Questions',
+      'What is a Binary Search Tree.',
+      'State the properties of a BST.',
+      'Enumerate the operations on a BST.'
+    ].join('\n')
+  }]);
+
+  assert.equal(questions.length,13);
+  assert.ok(questions.some(item=>item.question==='Define Data Structure.'));
+  assert.ok(questions.some(item=>item.question==='What are Data Types?'));
+  assert.ok(questions.some(item=>item.question==='What is ADT Queue?'));
+  assert.ok(questions.some(item=>item.question==='Implement the operations on queue using linked list.'));
+  assert.ok(questions.some(item=>item.question==='What is a Binary Search Tree.'));
+  assert.ok(questions.every(item=>item.fromDocument===true));
+  assert.ok(questions.some(item=>item.location==='Page 49 · Tutor Marked Assessment Questions'));
+  assert.ok(questions.some(item=>item.location==='Page 115 · Tutor Marked Assessment Questions'));
+  assert.ok(questions.some(item=>item.location==='Page 234 · Tutor Marked Assessment Questions'));
+});
+
+test('numbered Unilorin self-assessment prompts are retained even when short or missing a question mark',()=>{
+  const questions=core.extractDocumentQuestions([{
+    name:'CSC 317_CSC 301.pdf',
+    text:[
+      '[PAGE 115]',
+      'Self-Assessment Questions',
+      '1. Define Queue',
+      '2. Expound the operations on Queue.',
+      '3. Highlight the operations on Simple Queue.',
+      '4. Illustrate simple implementation of Queue.'
+    ].join('\n')
+  }]);
+
+  assert.equal(questions.length,4);
+  assert.ok(questions.some(item=>item.question==='Define Queue'));
+  assert.ok(questions.some(item=>item.question==='Expound the operations on Queue.'));
+});
+
+test('practice question selection rotates to unused document questions before repeating previous sets',()=>{
+  const bank=Array.from({length:12},(_,index)=>({
+    question:'Question number '+(index+1)+' asks students to explain the relevant data structure.',
+    prompt:'Question number '+(index+1)+' asks students to explain the relevant data structure.',
+    source:'CSC 317_CSC 301.pdf',
+    location:'Page '+(40+index),
+    fromDocument:true
+  }));
+  const first=core.selectDocumentQuestions(bank,4,[],()=>0);
+  const firstIds=first.map(core.documentQuestionId);
+  const second=core.selectDocumentQuestions(bank,4,firstIds,()=>0);
+  const secondIds=second.map(core.documentQuestionId);
+
+  assert.equal(first.length,4);
+  assert.equal(second.length,4);
+  assert.equal(new Set([...firstIds,...secondIds]).size,8);
+  assert.ok(secondIds.every(id=>!firstIds.includes(id)));
+  assert.deepEqual(core.selectDocumentQuestions(bank,20,[],()=>0),bank);
+});
+
+test('Tutor Marked Assessment heading embedded after text is recognised as a question section',()=>{
+  const questions=core.extractDocumentQuestions([{
+    name:'CSC 317_CSC 301.pdf',
+    text:'[PAGE 49]\\nEnd of module summary. Tutor Marked Assessment Questions Define Data Structure. What are Data Types?'
+  }]);
+  assert.equal(questions.length,2);
+  assert.ok(questions.some(item=>item.question==='Define Data Structure.'));
+  assert.ok(questions.some(item=>item.question==='What are Data Types?'));
+});

@@ -190,7 +190,7 @@
       .replace(new RegExp('\\s+(?=\\d{1,2}(?:\\.\\d+)*[.)]\\s*(?:' + PROMPT_LEAD_SOURCE + ')\\b)', 'gi'), '\n')
       .replace(new RegExp('\\s+(?=(?:question|q|saq|task|activity|exercise|assignment)\\s*(?:no\\.?\\s*)?[\\w.-]*\\s*[:.)–—-])', 'gi'), '\n')
       .replace(/\s+(?=\[(?:question|q|saq|task|activity|exercise|assignment)\s*[\w.-]*\])/gi, '\n')
-      .replace(new RegExp('((?:self[-\\s]?assessment(?:\\s+questions?)?|tutor[-\\s]?marked assessment(?:\\s+questions?)?|tutor[-\\s]?marked assignment(?:\\s+questions?)?|tma(?:\\s+questions?)?))\\s*(?=' + PROMPT_LEAD_SOURCE + '\\b)', 'gi'), '$1\\n');
+      .replace(new RegExp('((?:self[-\\s]?assessment(?:\\s+questions?)?|tutor[-\\s]?marked assessment(?:\\s+questions?)?|tutor[-\\s]?marked assignment(?:\\s+questions?)?|tma(?:\\s+questions?)?))\\s*(?=' + PROMPT_LEAD_SOURCE + '\\b)', 'gi'), '$1\n');
     return text.split(/\n+/).map(line => line.trim()).filter(Boolean);
   }
 

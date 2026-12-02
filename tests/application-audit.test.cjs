@@ -453,3 +453,17 @@ test('lecture imports process every PDF page and create comprehensive long-docum
  assert.ok(lecture.includes('lectureAiProgress'));
  assert.ok(lecture.includes('extractPdfTextItems,splitLectureText'));
 });
+
+
+test('practice rotates through source questions and force-refreshes the installed service-worker cache',()=>{
+ assert.ok(quizCore.includes('tutor[-\\s]?marked assessment questions?'));
+ assert.ok(quizCore.includes('if (question.length < 8 || question.length > 420'));
+ assert.ok(quizCore.includes('function selectDocumentQuestions(questions, count, previousIds = [], random = Math.random)'));
+ assert.ok(studio.includes("selectFresh(questionBank,count)"));
+ assert.ok(studio.includes("eduvia-source-practice-history-v1:"));
+ assert.ok(studio.includes("style=document.getElementById('questionStyle')?.value||'source'"));
+ assert.ok(!studio.slice(studio.indexOf('function localPractice'),studio.indexOf('function checkPracticeAnswers')).includes('questionBank.slice(0,count)'));
+ assert.ok(html.includes('source-question-bank=2&tma=1&rotate=1'));
+ assert.ok(sw.includes("const CACHE = 'eduvia-v113-tma-question-rotation'"));
+ assert.ok(sw.includes('source-question-bank=2&tma=1&rotate=1'));
+});

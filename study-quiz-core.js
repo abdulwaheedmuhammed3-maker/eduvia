@@ -201,7 +201,8 @@
 
       const flush = () => {
         if (!pending) return;
-        const question = pending.text.replace(/\s+/g, ' ').trim()
+        const sourceItem = pending;
+        const question = sourceItem.text.replace(/\s+/g, ' ').trim()
           .replace(/^[\s"'“”‘’]+|[\s"'“”‘’]+$/g, '')
           .replace(/[ \t]+([,;:.!?])/g, '$1');
         pending = null;
@@ -211,7 +212,7 @@
         const words = clean.match(/[A-Za-z0-9+#-]+/g) || [];
         if (words.length < 5) return;
 
-        const isQuestion = QUESTION_START_RE.test(clean) && /\?/.test(clean);
+        const isQuestion = QUESTION_START_RE.test(clean) && (/\?/.test(question) || sourceItem.numbered || sourceItem.inQuestionSection);
         const isTask = TASK_START_RE.test(clean);
         if (!isQuestion && !isTask) return;
 
@@ -288,7 +289,8 @@
           flush();
           pending = {
             text: candidate,
-            numbered: stripped.numbered
+            numbered: stripped.numbered,
+            inQuestionSection
           };
           if (/[.!?]$/.test(candidate) || candidate.length >= 280) flush();
           continue;

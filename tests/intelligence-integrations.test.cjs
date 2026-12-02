@@ -199,7 +199,7 @@ test('assessment practice endpoint generates new questions from course facts in 
   assert.equal(body.questions[0].citation, 'Page 12');
   assert.equal(body.questions[1].citation, 'Page 18');
   assert.match(body.note, /not official examination questions/i);
-  assert.ok(captured.messages[0].content.includes('Do not assume a national curriculum'));
+  assert.ok(captured.input.messages[0].content.includes('Do not assume a national curriculum'));
 });
 
 test('assessment practice endpoint refuses to run without real assessment examples or enough source facts', async () => {

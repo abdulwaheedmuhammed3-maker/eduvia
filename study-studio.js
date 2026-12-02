@@ -112,12 +112,12 @@ function renderPractice(){
     const options=objective?'<div class="question-options objective-options" role="group" aria-label="Answer options">'+q.options.map((option,j)=>'<label class="objective-option"><input type="radio" name="practiceQ'+i+'" value="'+j+'" '+(response?.selectedOption===j?'checked ':'')+(response?'disabled ':'')+'><span><b>'+String.fromCharCode(65+j)+'.</b> '+safe(option)+'</span></label>').join('')+'</div>':'<textarea placeholder="Write your answer here…" '+(studioPracticeAttempt?'disabled':'')+'></textarea>';
     const feedback=response?'<div class="objective-feedback '+(response.correct?'is-correct':'is-incorrect')+'"><strong>'+(response.correct?'Correct':'Not quite')+'</strong><p>Your answer: '+safe(response.selectedAnswer||'No answer selected')+'</p><p>Correct answer: '+String.fromCharCode(65+response.correctOption)+'. '+safe(q.options[response.correctOption])+'</p></div>':'';
     const source=objective&&studioPracticeAttempt?'<details><summary>Explanation and source</summary><p>'+safe(q.explanation||q.answer||'Review the cited course material.')+'</p>'+(q.citation?'<small>From: '+safe(q.citation)+'</small>':'')+'</details>':!objective?'<details><summary>'+(q.fromDocument?'Original question source':'Show source passage / sample answer')+'</summary><p>'+safe(q.fromDocument?(q.answer||'This question was extracted from the uploaded course document. No model answer was identified alongside it.'):q.answer||'Review the linked course material.')+'</p>'+(q.source?'<small>From: '+safe(q.citation||([q.source,q.location].filter(Boolean).join(' · ')))+'</small>':'')+'</details>':'';
-    return '<article class="question-card"><div class="question-number">'+String(i+1).padStart(2,'0')+'</div><div class="question-content">'+(q.fromDocument?'<small class="question-source-kind">'+(q.questionKind==='task'?'COURSE TASK':'SOURCE QUESTION')+'</small>':'')+'<strong>'+safe(q.question||q.prompt)+'</strong>'+options+feedback+source+'</div></article>';
+    return '<article class="question-card"><div class="question-number">'+String(i+1).padStart(2,'0')+'</div><div class="question-content">'+(q.fromDocument?'<small class="question-source-kind">'+(q.questionKind==='task'?'COURSE TASK':'SOURCE QUESTION')+(q.citation?' · '+safe(q.citation):'')+'</small>':'')+'<strong>'+safe(q.question||q.prompt)+'</strong>'+options+feedback+source+'</div></article>';
   }).join('');
   const score=studioPracticeAttempt?'<div class="objective-practice-score"><strong>'+studioPracticeAttempt.score+'/'+studioPracticeAttempt.total+'</strong><span>'+Math.round(studioPracticeAttempt.score/Math.max(1,studioPracticeAttempt.total)*100)+'% · Objective score</span></div>':'';
   const check=objectiveCount&&!studioPracticeAttempt?'<div class="practice-submit-row"><p>Select one option for every question, then check your answers.</p><button class="primary-btn" data-action="check-practice">Check my answers</button></div>':'';
   const results=questions.length?'<section class="panel practice-results"><div class="panel-head"><div><h3>'+safe(studioPractice.title||'Your practice set')+'</h3><p>'+safe(studioPractice.source||'Generated from your study materials')+' · '+questions.length+' questions</p></div><button class="panel-link" data-action="generate-practice">Make another set ↻</button></div>'+score+'<div class="question-list">'+cards+'</div>'+check+'</section>':emptyState('✓','Your practice space is ready','Choose a learning area and extract the questions, self-assessments and tasks already present in your course documents.','','');
-  return pageHead('RECALL IT. APPLY IT.','Practice & tests','Practise with actual questions and tasks extracted from your course documents, with page and source references.','<button class="secondary-btn" data-page="study">← Study studio</button>')+
+  return pageHead('RECALL IT. APPLY IT.','Practice & tests','Practise with original self-assessment and tutor-marked questions, assignments and exercises from your course documents. Each new set rotates through the question bank.','<button class="secondary-btn" data-page="study">← Study studio</button>')+
   '<section class="panel practice-setup"><details class="action-disclosure"><summary><div><h3>Build a practice set</h3><p>Choose a learning area, question style and number of questions</p></div><span class="disclosure-cta">＋ Build set</span></summary><div class="disclosure-body"><p>Eduvia first extracts the self-assessment questions, review questions, exercises, assignments and practical tasks already present in your uploaded documents. It will not turn ordinary paragraphs or front-matter into questions.</p><div class="practice-controls"><label>Learning area<select id="practiceCourseSelect">'+courseOptions(course?.id||'')+'</select></label><label>Question style<select id="questionStyle"><option value="source" selected>Course questions &amp; tasks from documents</option><option value="mcq">Objective (topics from source questions)</option><option value="mixed">Mixed source-question review</option><option value="short">Short-answer source questions</option><option value="essay">Exam-style source questions &amp; tasks</option></select></label><label>Number of questions<select id="questionCount"><option>5</option><option selected>10</option><option>15</option></select></label><button class="primary-btn" data-action="generate-practice">Generate practice set</button></div><p class="privacy-note-inline">Practice uses your on-device course documents and preserves the original question and page reference.</p></div></details></section>'+results;
 }
 
@@ -543,7 +543,29 @@ async function generateTutorial(){
 function localPractice(course,sources,count,style){
  const topicList=Array.isArray(course.topics)?course.topics:[];
  const builder=window.eduStudyQuizCore;
- const questionBank=builder?.extractDocumentQuestions?.(sources,500)||[];
+ const questionBank=builder?.extractDocumentQuestions?.(sources,2000)||[];
+ const scannedPageIds=new Set();
+ (Array.isArray(sources)?sources:[]).forEach(source=>{
+  const text=String(source?.text||'');
+  for(const match of text.matchAll(/\[PAGE\s*:?[ \t]*(\d+)\]/gi))scannedPageIds.add(match[1]);
+ });
+ const questionPageIds=new Set(questionBank.flatMap(item=>(item.occurrences||[{page:item.page}]).map(entry=>String(entry.page||'')).filter(Boolean)));
+ const pagesScanned=scannedPageIds.size;
+ const pagesWithQuestions=questionPageIds.size;
+ const bankSummary='Scanned '+(pagesScanned||'all available')+' document pages · found '+questionBank.length+' unique questions/tasks across '+pagesWithQuestions+' pages';
+ const historyKey='eduvia-source-practice-history-v1:'+encodeURIComponent(String(course.id||course.code||course.name));
+ let previousIds=[];
+ try{previousIds=JSON.parse(localStorage.getItem(historyKey)||'[]');if(!Array.isArray(previousIds))previousIds=[]}catch{}
+ const selectFresh=(items,take)=>{
+  if(!builder?.selectDocumentQuestions)return (items||[]).slice(0,take);
+  return builder.selectDocumentQuestions(items,take,previousIds);
+ };
+ const remember=(items)=>{
+  if(!builder?.documentQuestionId)return;
+  const ids=(items||[]).map(item=>builder.documentQuestionId(item)).filter(Boolean);
+  const next=[...previousIds.filter(id=>!ids.includes(id)),...ids].slice(-Math.max(30,count*3));
+  try{localStorage.setItem(historyKey,JSON.stringify(next))}catch{}
+ };
 
  // Objective review is restricted to concepts explicitly named in questions/tasks
  // found in the uploaded documents. It must never fall back to arbitrary topics.
@@ -559,14 +581,16 @@ function localPractice(course,sources,count,style){
    {title:course.name,courseName:course.name,courseCode:course.code,reflection:{topics:topicList}},
    sources,topicList,Math.max(count,12)
   );
-  const questions=candidates.filter(item=>{
+  const eligible=candidates.filter(item=>{
    const concept=' '+builder.normalize(item.concept)+' ';
    return concept.trim().length>2&&seeds.some(seed=>(' '+seed+' ').includes(concept));
-  }).slice(0,count);
+  });
+  const questions=selectFresh(eligible,count);
+  remember(questions);
   return {
    title:(course.code||course.name)+' · objective practice',
    source:questions.length
-    ?'Objective questions restricted to concepts explicitly assessed by questions/tasks in your documents'
+    ?bankSummary+' · objective set contains '+questions.length+' questions'
     :'No source-question topic had enough course evidence for four reliable choices. Use Course questions & tasks instead.',
    questions,requestedCount:count
   };
@@ -574,7 +598,9 @@ function localPractice(course,sources,count,style){
 
  // Short-answer, mixed and exam-style practice preserve the source's own wording.
  // Never wrap an arbitrary retrieved paragraph in a generic "Explain this idea" prompt.
- const questions=questionBank.slice(0,count).map(item=>({
+ const selectedQuestions=selectFresh(questionBank,count);
+ remember(selectedQuestions);
+ const questions=selectedQuestions.map(item=>({
   question:item.prompt,
   answer:item.answer||'No model answer was identified alongside this question in the uploaded material. Answer using the cited section of your course document.',
   source:item.source,
@@ -588,7 +614,7 @@ function localPractice(course,sources,count,style){
  return {
   title:(course.code||course.name)+' · practice',
   source:questions.length
-   ?'Original questions and tasks extracted from your uploaded course documents'
+   ?bankSummary+' · this set contains '+questions.length+' questions/tasks'
    :'No explicit questions or tasks were found in the linked course documents. Eduvia did not invent prompts from ordinary paragraphs.',
   questions,requestedCount:count
  };
@@ -620,11 +646,11 @@ function checkPracticeAnswers(){
 async function generatePractice(){
   const course=selectedCourse('practiceCourseSelect')||selectedCourse('practiceCourse')||data.courses[0];
   if(!course){toast('Import or add your learning-area list first.');return}
-  const count=Number(document.getElementById('questionCount')?.value)||10,style=document.getElementById('questionStyle')?.value||'mcq';
+  const count=Number(document.getElementById('questionCount')?.value)||10,style=document.getElementById('questionStyle')?.value||'source';
   const sources=await loadCourseText(course.id);
   const generated=localPractice(course,sources,count,style);
   if(!generated.questions.length){toast(style==='mcq'?'No verifiable objective question could be built from the concepts in the document’s own questions. Switch to Course questions & tasks to practise the original prompts.':'No actual questions, self-assessments, exercises or tasks were found in the linked documents. Eduvia will not turn ordinary paragraphs or legal notices into questions.');return}
-  studioPractice=generated;studioPracticeAttempt=null;if(generated.questions.length<count)toast('Found '+generated.questions.length+' source questions/tasks. Eduvia did not invent extra questions to fill the set.');window.practiceCourseId=course.id;currentPage='practice';render();document.querySelector('.practice-results')?.scrollIntoView({behavior:'smooth',block:'start'});
+  studioPractice=generated;studioPracticeAttempt=null;if(generated.questions.length<count)toast('Selected '+generated.questions.length+' real questions/tasks from the document bank. Generate another set for different questions.');window.practiceCourseId=course.id;currentPage='practice';render();document.querySelector('.practice-results')?.scrollIntoView({behavior:'smooth',block:'start'});
 }
 
 document.addEventListener('change',e=>{if(e.target.id==='materialImportFile'&&e.target.files?.length>1){e.stopImmediatePropagation();toast('Add materials one file at a time so you can link each one to the right course.');handleStudioFile('material',e.target.files[0])}},true);

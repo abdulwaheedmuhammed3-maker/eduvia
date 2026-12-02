@@ -261,3 +261,227 @@ test('bracketed SAQ labels and unpunctuated question stems are extracted from co
   assert.equal(questions[0].question,'What are the basic operations performed on a queue');
   assert.equal(questions[1].question,'Explain the difference between enqueue and dequeue.');
 });
+
+
+test('Unilorin Tutor Marked Assessment Questions are extracted as source questions, including short stems',()=>{
+  const questions=core.extractDocumentQuestions([{
+    name:'CSC 317_CSC 301.pdf',
+    text:[
+      '[PAGE 49]',
+      'Tutor Marked Assessment Questions',
+      'Define Data Structure.',
+      'Enumerate two (2) categories of Data Structures.',
+      'What are Data Types?',
+      'State the two types of non-primitive data types.',
+      'Enumerate Linear Data Structure.',
+      '[PAGE 115]',
+      'Tutor Marked Assessment Questions',
+      'What is ADT Queue?',
+      'Enumerate the operations on queue.',
+      'Implement the operations on queue using Array.',
+      'Implement the operations on queue using linked list.',
+      'List three applications of queue.',
+      '[PAGE 234]',
+      'Tutor Marked Assessment Questions',
+      'What is a Binary Search Tree.',
+      'State the properties of a BST.',
+      'Enumerate the operations on a BST.'
+    ].join('\n')
+  }]);
+
+  assert.equal(questions.length,13);
+  assert.ok(questions.some(item=>item.question==='Define Data Structure.'));
+  assert.ok(questions.some(item=>item.question==='What are Data Types?'));
+  assert.ok(questions.some(item=>item.question==='What is ADT Queue?'));
+  assert.ok(questions.some(item=>item.question==='Implement the operations on queue using linked list.'));
+  assert.ok(questions.some(item=>item.question==='What is a Binary Search Tree.'));
+  assert.ok(questions.every(item=>item.fromDocument===true));
+  assert.ok(questions.some(item=>item.location.includes('Page 49')),JSON.stringify(questions.map(item=>({question:item.question,location:item.location,section:item.section}))));
+  assert.ok(questions.some(item=>item.location.includes('Page 115')),JSON.stringify(questions.map(item=>({question:item.question,location:item.location,section:item.section}))));
+  assert.ok(questions.some(item=>item.location.includes('Page 234')),JSON.stringify(questions.map(item=>({question:item.question,location:item.location,section:item.section}))));
+});
+
+test('numbered Unilorin self-assessment prompts are retained even when short or missing a question mark',()=>{
+  const questions=core.extractDocumentQuestions([{
+    name:'CSC 317_CSC 301.pdf',
+    text:[
+      '[PAGE 115]',
+      'Self-Assessment Questions',
+      '1. Define Queue',
+      '2. Expound the operations on',
+      'Queue.',
+      '3. Highlight the operations on Simple',
+      'Queue.',
+      '4. Illustrate simple implementation of',
+      'Queue.'
+    ].join('\n')
+  }]);
+
+  assert.equal(questions.length,4);
+  assert.ok(questions.some(item=>item.question==='Define Queue'));
+  assert.ok(questions.some(item=>item.question==='Expound the operations on Queue.'),JSON.stringify(questions.map(item=>item.question)));
+});
+
+test('practice question selection rotates to unused document questions before repeating previous sets',()=>{
+  const bank=Array.from({length:12},(_,index)=>({
+    question:'Question number '+(index+1)+' asks students to explain the relevant data structure.',
+    prompt:'Question number '+(index+1)+' asks students to explain the relevant data structure.',
+    source:'CSC 317_CSC 301.pdf',
+    location:'Page '+(40+index),
+    fromDocument:true
+  }));
+  const first=core.selectDocumentQuestions(bank,4,[],()=>0);
+  const firstIds=first.map(core.documentQuestionId);
+  const second=core.selectDocumentQuestions(bank,4,firstIds,()=>0);
+  const secondIds=second.map(core.documentQuestionId);
+
+  assert.equal(first.length,4);
+  assert.equal(second.length,4);
+  assert.equal(new Set([...firstIds,...secondIds]).size,8);
+  assert.ok(secondIds.every(id=>!firstIds.includes(id)));
+  assert.deepEqual(core.selectDocumentQuestions(bank,20,[],()=>0),bank);
+});
+
+test('Tutor Marked Assessment heading embedded after text is recognised as a question section',()=>{
+  const questions=core.extractDocumentQuestions([{
+    name:'CSC 317_CSC 301.pdf',
+    text:'[PAGE 49]\\nEnd of module summary. Tutor Marked Assessment Questions Define Data Structure. What are Data Types?'
+  }]);
+  assert.equal(questions.length,2);
+  assert.ok(questions.some(item=>item.question==='Define Data Structure.'));
+  assert.ok(questions.some(item=>item.question==='What are Data Types?'));
+});
+
+
+test('whole-document scan recognises singular Self-Assessment and unnumbered Tutor Marked Assessment sections',()=>{
+  const questions=core.extractDocumentQuestions([{
+    name:'CSC 317_CSC 301.pdf',
+    text:[
+      '[PAGE 23]',
+      '[SECTION: Unit 1: Introduction to Data Structure]',
+      'Tutor Marked Assessment',
+      'What do you understand by the following terms?',
+      'Data ii. Data Item iii. Records iv. File',
+      'List the two (2) types of Data item.',
+      'Briefly explain each of the two data Items Stated in 2 above.',
+      'Explain the term Data Structure.',
+      '[PAGE 36]',
+      '[SECTION: Unit 2: Introduction Algorithm]',
+      'Tutor Marked Assessment',
+      'Define an algorithm.',
+      'State the various steps in developing algorithms.',
+      'State the properties of algorithms.',
+      'Define the efficiency of an algorithm.',
+      'State the various methods of estimating the efficiency of an algorithm.',
+      '[PAGE 64]',
+      '[SECTION: Unit 1: Array]',
+      'Tutor Marked Assessment Questions',
+      'Define the array.',
+      'Highlight five (5) operations that can be performed on an array.',
+      'Write an Algorithm to implement each of the operations mentioned',
+      'in ii above.'
+    ].join('\n')
+  }]);
+
+  assert.ok(questions.length>=12,JSON.stringify(questions.map(q=>({q:q.question,p:q.page,section:q.section}))));
+  assert.ok(questions.some(q=>q.question==='What do you understand by the following terms? Data ii. Data Item iii. Records iv. File'));
+  assert.ok(questions.some(q=>q.question==='Define an algorithm.'));
+  assert.ok(questions.some(q=>q.question==='State the various methods of estimating the efficiency of an algorithm.'));
+  assert.ok(questions.some(q=>q.question==='Write an Algorithm to implement each of the operations mentioned in ii above.'));
+  assert.ok(questions.some(q=>q.page==='23'));
+  assert.ok(questions.some(q=>q.page==='36'));
+  assert.ok(questions.some(q=>q.page==='64'));
+});
+
+test('whole-document scan extracts activity headings and all bullet instructions as one practical task',()=>{
+  const questions=core.extractDocumentQuestions([{
+    name:'CSC 317_CSC 301.pdf',
+    text:[
+      '[PAGE 22]',
+      '[SECTION: Unit 1: Record]',
+      'Activity 1: Create a Record of Your Firm’s Employee',
+      '• Assuming you own a company or a firm with different employees at least 20,',
+      'create a record containing their names, designation, age, marital status and salary.',
+      '• After the creation, perform some basic data operation on your record.',
+      '[PAGE 35]',
+      '[SECTION: Unit 2: Algorithm]',
+      'Activity 2: Write a Recursive or Iterative Algorithm',
+      '• Visit a production plant or goods-producing factory and write out the',
+      'algorithm for their basic operations from start to finish of their production',
+      'process.',
+      '• Show if the algorithm is iterative or recursive.',
+      '[PAGE 48]',
+      'Activity 3: Write a short program',
+      '• Write a short C++ program of your choice to show your installation',
+      'of the compiler is correctly done.'
+    ].join('\n')
+  }]);
+
+  assert.equal(questions.length,3,JSON.stringify(questions.map(q=>q.question)));
+  assert.match(questions[0].question,/Create a Record of Your Firm/);
+  assert.match(questions[0].question,/Assuming you own a company/);
+  assert.match(questions[0].question,/perform some basic data operation/);
+  assert.match(questions[1].question,/Write a Recursive or Iterative Algorithm/);
+  assert.match(questions[1].question,/Visit a production plant/);
+  assert.match(questions[1].question,/Show if the algorithm is iterative or recursive/);
+  assert.match(questions[2].question,/Write a short program/);
+  assert.match(questions[2].question,/C\+\+/);
+  assert.ok(questions.some(q=>q.page==='22'));
+  assert.ok(questions.some(q=>q.page==='35'));
+  assert.ok(questions.some(q=>q.page==='48'));
+});
+
+test('whole-document scan includes activity match tasks and questions asked outside SAQ/TMA headings',()=>{
+  const questions=core.extractDocumentQuestions([{
+    name:'CSC 317_CSC 301.pdf',
+    text:[
+      '[PAGE 63]',
+      'Activity 4: Match the following Variables with their data-type',
+      'Variable Data Type',
+      '29 Bool',
+      '2945.99 Char',
+      'X Int',
+      '[PAGE 83]',
+      'Tutor Marked Assessment Questions',
+      'Is it possible to have two designs for the same data structure that provide the same functionality but are implemented differently?',
+      'What are the differences between array and linked list implementation of a stack?',
+      '[PAGE 269]',
+      'In the real world, many problems are represented in terms of objects and connections between them. For example, in an airline route map, we might be interested in questions like: “What’s the fastest way to go from Hyderabad to New York?”'
+    ].join('\n')
+  }]);
+
+  assert.ok(questions.some(q=>q.question.includes('Match the following Variables with their data-type')));
+  assert.ok(questions.some(q=>q.question.startsWith('Is it possible to have two designs')));
+  assert.ok(questions.some(q=>q.question.startsWith('What are the differences between array and linked list')));
+  assert.ok(!questions.some(q=>q.question.includes('fastest way to go from Hyderabad')));
+});
+
+test('a repeated question is represented once but retains every page occurrence in the whole-document bank',()=>{
+  const newline=String.fromCharCode(10);
+  const questions=core.extractDocumentQuestions([
+    {name:'CSC 317_CSC 301.pdf',text:['[PAGE 49]','Tutor Marked Assessment','Define Data Structure.'].join(newline)},
+    {name:'CSC 317_CSC 301.pdf',text:['[PAGE 48]','Self-Assessment','Define Data Structure.'].join(newline)}
+  ]);
+  assert.equal(questions.length,1);
+  assert.deepEqual(questions[0].occurrences.map(item=>item.page),['49','48']);
+  assert.match(questions[0].citation,/Page 49/);
+  assert.match(questions[0].citation,/Page 48/);
+});
+
+
+test('whole-document scan captures problem statements beginning with Given',()=>{
+  const questions=core.extractDocumentQuestions([{
+    name:'CSC 317_CSC 301.pdf',
+    text:[
+      '[PAGE 265]',
+      '[SECTION: Unit 13: Hashing Table and Hashing Algorithm]',
+      'Tutor Marked Assessment Questions',
+      'Given an array of characters, give an algorithm for removing the duplicates.',
+      'Given two arrays of unordered numbers, check whether both arrays have the same set of numbers.'
+    ].join('\n')
+  }]);
+  assert.equal(questions.length,2);
+  assert.ok(questions.some(item=>item.question.startsWith('Given an array of characters')));
+  assert.ok(questions.some(item=>item.question.startsWith('Given two arrays of unordered numbers')));
+  assert.ok(questions.every(item=>item.page==='265'));
+});

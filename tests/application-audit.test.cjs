@@ -12,6 +12,10 @@ const appStyles=read('styles.css');
 const experienceStyles=read('experience.css');
 const worker=read('notifications-worker/src/index.js');
 const workflow=read('.github/workflows/validate.yml');
+const html=read('index.html');
+const sw=read('service-worker.js');
+const androidWorkflow=read('.github/workflows/build-android.yml');
+const mavenMirror=read('scripts/eduvia-maven-central.init.gradle');
 
 test('course and timetable category backup handlers share the same IIFE scope',()=>{
  const exportAt=feature.indexOf('function exportCategoryBackup(kind)');
@@ -44,9 +48,9 @@ test('backup previews and imports reject partial or malformed planner data befor
 
 test('practice sets are extracted from document questions and tasks instead of generated from arbitrary passages',()=>{
  assert.equal((studio.match(/function localPractice\(course,sources,count,style\)\{/g)||[]).length,1);
- assert.ok(quizCore.includes('function extractDocumentQuestions(sources, limit = 100)'));
- assert.ok(studio.includes('extractDocumentQuestions?.(sources,500)'));
- assert.ok(studio.includes('Original questions and tasks extracted from your uploaded course documents'));
+ assert.ok(quizCore.includes('function extractDocumentQuestions(sources, limit = 2000)'));
+ assert.ok(studio.includes('extractDocumentQuestions?.(sources,2000)'));
+ assert.ok(studio.includes("bankSummary+' · this set contains '+questions.length+' questions/tasks"));
  assert.ok(studio.includes("option value=\"source\" selected>Course questions &amp; tasks from documents</option>"));
  assert.ok(studio.includes("No actual questions, self-assessments, exercises or tasks were found"));
  assert.ok(studio.includes('questionKind:item.questionKind'));
@@ -108,7 +112,7 @@ test('changed assets are versioned identically in HTML and the new offline cache
  assert.ok(html.includes('ai-tutor.css?v=ai-tutor-1'));
  assert.ok(sw.includes('./ai-tutor.js?v=ai-tutor-1'));
  assert.ok(sw.includes('./ai-tutor.css?v=ai-tutor-1'));
- assert.ok(workerCacheVersion(sw)==='eduvia-v112-source-question-bank');
+ assert.ok(workerCacheVersion(sw)==='eduvia-v114-whole-document-question-bank');
 });
 function workerCacheVersion(source){return source.match(/const CACHE = '([^']+)'/)?.[1]||''}
 
@@ -211,7 +215,8 @@ test('Android pull requests use temporary signing and cannot publish the beta re
  assert.ok(workflow.includes("if: github.event_name == 'pull_request' || github.ref != 'refs/heads/main'"));
  assert.ok(workflow.includes("if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'"));
  assert.ok(workflow.includes('npm run android:prepare'));
- assert.ok(workflow.includes('./gradlew assembleDebug'));
+ assert.ok(workflow.includes('./gradlew --no-daemon --max-workers=2 assembleDebug'));
+ assert.ok(workflow.includes('for attempt in 1 2 3'));
  assert.ok(workflow.includes('actions/upload-artifact@v7'));
  assert.ok(workflow.includes('softprops/action-gh-release@v3'));
  assert.ok(workflow.includes('publish:'));
@@ -452,4 +457,48 @@ test('lecture imports process every PDF page and create comprehensive long-docum
  assert.ok(lecture.includes('final complete notes'));
  assert.ok(lecture.includes('lectureAiProgress'));
  assert.ok(lecture.includes('extractPdfTextItems,splitLectureText'));
+});
+
+
+test('practice rotates through source questions and force-refreshes the installed service-worker cache',()=>{
+ assert.ok(quizCore.includes('tutor[-\\s]?marked assessment(?:\\s+questions?)?'));
+ assert.ok(quizCore.includes('if (question.length < 8 || question.length > 1600'));
+ assert.ok(quizCore.includes('function selectDocumentQuestions(questions, count, previousIds = [], random = Math.random)'));
+ assert.ok(studio.includes("selectFresh(questionBank,count)"));
+ assert.ok(studio.includes("eduvia-source-practice-history-v1:"));
+ assert.ok(studio.includes("style=document.getElementById('questionStyle')?.value||'source'"));
+ assert.ok(!studio.slice(studio.indexOf('function localPractice'),studio.indexOf('function checkPracticeAnswers')).includes('questionBank.slice(0,count)'));
+ assert.ok(html.includes('source-question-bank=3&whole-document-scan=1&all-activities=1'));
+ assert.ok(sw.includes("const CACHE = 'eduvia-v114-whole-document-question-bank'"));
+ assert.ok(sw.includes('source-question-bank=3&whole-document-scan=1&all-activities=1'));
+});
+
+
+test('practice scans the full imported document, including all page markers, and reports whole-document coverage',()=>{
+ assert.ok(quizCore.includes('function activityHeading(value)'));
+ assert.ok(quizCore.includes('tutor[-\\s]?marked assessment(?:\\s+questions?)?'));
+ assert.ok(quizCore.includes('self[-\\s]?assessment(?:\\s+questions?)?'));
+ assert.ok(quizCore.includes('function extractDocumentQuestions(sources, limit = 2000)'));
+ assert.ok(studio.includes('extractDocumentQuestions?.(sources,2000)'));
+ assert.ok(studio.includes('const pagesScanned=scannedPageIds.size'));
+ assert.ok(studio.includes('const pagesWithQuestions=questionPageIds.size'));
+ assert.ok(studio.includes("' document pages · found '+questionBank.length+' unique questions/tasks across '"));
+ assert.ok(quizCore.includes('if(inActivity){'));
+ assert.ok(studio.includes('function generatePractice()'));
+});
+
+
+test('Android APK workflow avoids Maven Central rate-limit failures with a mirror, Gradle cache and bounded retries',()=>{
+ assert.ok(androidWorkflow.includes('scripts/eduvia-maven-central.init.gradle'));
+ assert.ok(androidWorkflow.includes('uses: actions/cache@v4'));
+ assert.ok(androidWorkflow.includes('~/.gradle/caches'));
+ assert.ok(androidWorkflow.includes('--max-workers=2'));
+ assert.ok(androidWorkflow.includes('for attempt in 1 2 3'));
+ assert.ok(mavenMirror.includes('https://maven-central.storage-download.googleapis.com/maven2/'));
+ assert.ok(mavenMirror.includes('repositories.addFirst(mirror)'));
+ assert.ok(mavenMirror.includes('gradle.beforeSettings'));
+ assert.ok(mavenMirror.includes('gradle.settingsEvaluated'));
+ assert.ok(mavenMirror.includes('gradle.beforeProject'));
+ assert.ok(androidWorkflow.includes("if: github.event_name == 'pull_request' || github.ref != 'refs/heads/main'"));
+ assert.ok(androidWorkflow.includes('EDUVIA_ANDROID_KEYSTORE_BASE64'));
 });

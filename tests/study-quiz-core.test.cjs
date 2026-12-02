@@ -8,13 +8,14 @@ const facts = [
   'Stacks follow last in first out order.',
   'Queues follow first in first out order.'
 ];
+const concepts = ['Arrays', 'Linked lists', 'Stacks', 'Queues'];
 const text = facts.join(' ');
 
-test('objective builder creates conceptual MCQs with four complete source-backed statements', () => {
+test('objective builder creates conceptual MCQs with four relevant concept choices', () => {
   const questions = core.buildObjectiveQuestions(
-    { reflection: { topics: ['Arrays', 'Linked lists', 'Stacks', 'Queues'] } },
+    { reflection: { topics: concepts } },
     [{ id: 'material-1', name: 'CSC 201 notes.pdf', text, location: 'Page 2' }],
-    ['Arrays', 'Linked lists', 'Stacks', 'Queues'],
+    concepts,
     10
   );
 
@@ -26,15 +27,17 @@ test('objective builder creates conceptual MCQs with four complete source-backed
     assert.equal(question.qualityVersion, 2);
     assert.ok(Number.isInteger(question.correctOption));
     assert.equal(core.normalize(question.options[question.correctOption]), core.normalize(question.answer));
-    assert.match(question.prompt, /^Which of the following statements best describes .+\?$/);
+    assert.match(question.prompt, /^Which concept is best described by this statement\? “.+”$/);
     assert.doesNotMatch(question.prompt, /complete this statement|_{3,}/i);
-    assert.ok(question.options.every(option => facts.includes(option)));
+    assert.ok(question.options.every(option => concepts.includes(option)));
+    assert.ok(question.options.every(option => option.length <= 64 && !/[.!?]/.test(option)));
     assert.equal(question.source, 'CSC 201 notes.pdf');
     assert.equal(question.location, 'Page 2');
+    assert.ok(facts.includes(question.explanation));
   }
 });
 
-test('objective builder never fabricates distractors when three distinct facts are unavailable', () => {
+test('objective builder never fabricates distractors when three distinct concepts are unavailable', () => {
   const questions = core.buildObjectiveQuestions(
     { reflection: { topics: ['Arrays'] } },
     [{ name: 'Short note', text: 'Arrays store values in an ordered sequence.' }],
@@ -47,19 +50,19 @@ test('objective builder never fabricates distractors when three distinct facts a
 test('objective question validation rejects malformed, duplicate and legacy fill-in-the-blank payloads', () => {
   const valid = {
     qualityVersion: 2,
-    prompt: 'Which of the following statements best describes arrays?',
-    answer: facts[0],
-    options: facts,
+    prompt: 'Which concept is best described by this statement? “stores values in an ordered sequence”',
+    answer: 'Arrays',
+    options: concepts,
     correctOption: 0
   };
   assert.equal(core.isObjectiveQuestion(valid), true);
-  assert.equal(core.isObjectiveQuestion({ ...valid, options: ['A', 'B', 'B', 'D'] }), false);
-  assert.equal(core.isObjectiveQuestion({ ...valid, options: ['A', 'B', 'C'] }), false);
+  assert.equal(core.isObjectiveQuestion({ ...valid, options: ['Arrays', 'Queues', 'Queues', 'Stacks'] }), false);
+  assert.equal(core.isObjectiveQuestion({ ...valid, options: ['Arrays', 'Queues', 'Stacks'] }), false);
   assert.equal(core.isObjectiveQuestion({ ...valid, correctOption: 4 }), false);
   assert.equal(core.isObjectiveQuestion({ ...valid, qualityVersion: undefined }), false);
   assert.equal(core.isObjectiveQuestion({
     prompt: 'Which term best completes this statement from your course material? “_____ store values in an ordered sequence.”',
-    options: ['Arrays', 'Linked lists', 'Stacks', 'Queues'],
+    options: concepts,
     answer: 'Arrays',
     correctOption: 0,
     type: 'objective'
@@ -75,7 +78,7 @@ test('section labels are retained only as citations and never promoted into quiz
       text: source,
       index: { chunks: [{ start: 0, end: source.length, page: 2, section: 'publication' }] }
     }],
-    ['Arrays', 'Linked lists', 'Stacks', 'Queues'],
+    concepts,
     5
   );
 
@@ -91,7 +94,7 @@ test('source text and page or slide attribution remain attached to generated que
       text,
       index: { chunks: [{ start: 0, end: text.length, slide: 4 }] }
     }],
-    ['Arrays', 'Linked lists', 'Stacks', 'Queues'],
+    concepts,
     1
   )[0];
 
@@ -101,7 +104,7 @@ test('source text and page or slide attribution remain attached to generated que
   assert.match(question.citation, /Lecture slides\.pptx/);
 });
 
-test('course cover text and repository legal notices are excluded from question stems and options', () => {
+test('course cover text and repository legal notices are excluded from questions and options', () => {
   const noisyMaterial = [
     'DATA STRUCTURE AND ALGORITHM CSC 317',
     'DATA STRUCTURE AND ALGORITHM 4',
@@ -113,10 +116,10 @@ test('course cover text and repository legal notices are excluded from question 
     {
       courseName: 'DATA STRUCTURE AND ALGORITHM',
       courseCode: 'CSC 317',
-      reflection: { topics: ['Arrays', 'Linked lists', 'Stacks', 'Queues'] }
+      reflection: { topics: concepts }
     },
     [{ name: 'CSC 317 course material.pdf', text: noisyMaterial }],
-    ['DATA STRUCTURE AND ALGORITHM CSC 317', 'Arrays', 'Linked lists', 'Stacks', 'Queues'],
+    ['DATA STRUCTURE AND ALGORITHM CSC 317', ...concepts],
     10
   );
 
@@ -125,7 +128,7 @@ test('course cover text and repository legal notices are excluded from question 
     const content = [question.prompt, ...question.options, question.explanation].join(' ').toLocaleLowerCase();
     assert.doesNotMatch(content, /publication|open access repository|terms of use|content authoring course|oluwasago|csc 317/);
     assert.doesNotMatch(question.prompt, /data structure and algorithm/i);
-    assert.ok(question.options.every(option => facts.includes(option)));
+    assert.ok(question.options.every(option => concepts.includes(option)));
   }
 });
 
@@ -145,7 +148,7 @@ test('a source made only of course headings and legal boilerplate produces no qu
   assert.deepEqual(questions, []);
 });
 
-test('clear definitions can produce conceptual questions even when topic tags were not entered', () => {
+test('clear definitions can produce concept questions even when topic tags were not entered', () => {
   const questions = core.buildObjectiveQuestions(
     { reflection: {} },
     [{ name: 'Computer science notes', text }],

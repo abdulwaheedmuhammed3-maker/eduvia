@@ -112,13 +112,13 @@ function renderPractice(){
     const options=objective?'<div class="question-options objective-options" role="group" aria-label="Answer options">'+q.options.map((option,j)=>'<label class="objective-option"><input type="radio" name="practiceQ'+i+'" value="'+j+'" '+(response?.selectedOption===j?'checked ':'')+(response?'disabled ':'')+'><span><b>'+String.fromCharCode(65+j)+'.</b> '+safe(option)+'</span></label>').join('')+'</div>':'<textarea placeholder="Write your answer here…" '+(studioPracticeAttempt?'disabled':'')+'></textarea>';
     const feedback=response?'<div class="objective-feedback '+(response.correct?'is-correct':'is-incorrect')+'"><strong>'+(response.correct?'Correct':'Not quite')+'</strong><p>Your answer: '+safe(response.selectedAnswer||'No answer selected')+'</p><p>Correct answer: '+String.fromCharCode(65+response.correctOption)+'. '+safe(q.options[response.correctOption])+'</p></div>':'';
     const source=objective&&studioPracticeAttempt?'<details><summary>Explanation and source</summary><p>'+safe(q.explanation||q.answer||'Review the cited course material.')+'</p>'+(q.citation?'<small>From: '+safe(q.citation)+'</small>':'')+'</details>':!objective?'<details><summary>'+(q.fromDocument?'Original question source':'Show source passage / sample answer')+'</summary><p>'+safe(q.fromDocument?(q.answer||'This question was extracted from the uploaded course document. No model answer was identified alongside it.'):q.answer||'Review the linked course material.')+'</p>'+(q.source?'<small>From: '+safe(q.citation||([q.source,q.location].filter(Boolean).join(' · ')))+'</small>':'')+'</details>':'';
-    return '<article class="question-card"><div class="question-number">'+String(i+1).padStart(2,'0')+'</div><div class="question-content">'+(q.fromDocument?'<small class="question-source-kind">'+(q.questionKind==='task'?'COURSE TASK':'SOURCE QUESTION')+(q.citation?' · '+safe(q.citation):'')+'</small>':'')+'<strong>'+safe(q.question||q.prompt)+'</strong>'+options+feedback+source+'</div></article>';
+    return '<article class="question-card"><div class="question-number">'+String(i+1).padStart(2,'0')+'</div><div class="question-content">'+(q.generatedInAssessmentStyle?'<small class="question-source-kind">ASSESSMENT-STYLE PRACTICE'+(q.stylePattern?' · '+safe(q.stylePattern):'')+'</small>':q.fromDocument?'<small class="question-source-kind">'+(q.questionKind==='task'?'COURSE TASK':'SOURCE QUESTION')+(q.citation?' · '+safe(q.citation):'')+'</small>':'')+'<strong>'+safe(q.question||q.prompt)+'</strong>'+options+feedback+source+'</div></article>';
   }).join('');
   const score=studioPracticeAttempt?'<div class="objective-practice-score"><strong>'+studioPracticeAttempt.score+'/'+studioPracticeAttempt.total+'</strong><span>'+Math.round(studioPracticeAttempt.score/Math.max(1,studioPracticeAttempt.total)*100)+'% · Objective score</span></div>':'';
   const check=objectiveCount&&!studioPracticeAttempt?'<div class="practice-submit-row"><p>Select one option for every question, then check your answers.</p><button class="primary-btn" data-action="check-practice">Check my answers</button></div>':'';
   const results=questions.length?'<section class="panel practice-results"><div class="panel-head"><div><h3>'+safe(studioPractice.title||'Your practice set')+'</h3><p>'+safe(studioPractice.source||'Generated from your study materials')+' · '+questions.length+' questions</p></div><button class="panel-link" data-action="generate-practice">Make another set ↻</button></div>'+score+'<div class="question-list">'+cards+'</div>'+check+'</section>':emptyState('✓','Your practice space is ready','Choose a learning area and extract the questions, self-assessments and tasks already present in your course documents.','','');
-  return pageHead('RECALL IT. APPLY IT.','Practice & tests','Practise with original self-assessment and tutor-marked questions, assignments and exercises from your course documents. Each new set rotates through the question bank.','<button class="secondary-btn" data-page="study">← Study studio</button>')+
-  '<section class="panel practice-setup"><details class="action-disclosure"><summary><div><h3>Build a practice set</h3><p>Choose a learning area, question style and number of questions</p></div><span class="disclosure-cta">＋ Build set</span></summary><div class="disclosure-body"><p>Eduvia first extracts the self-assessment questions, review questions, exercises, assignments and practical tasks already present in your uploaded documents. It will not turn ordinary paragraphs or front-matter into questions.</p><div class="practice-controls"><label>Learning area<select id="practiceCourseSelect">'+courseOptions(course?.id||'')+'</select></label><label>Question style<select id="questionStyle"><option value="source" selected>Course questions &amp; tasks from documents</option><option value="mcq">Objective (topics from source questions)</option><option value="mixed">Mixed source-question review</option><option value="short">Short-answer source questions</option><option value="essay">Exam-style source questions &amp; tasks</option></select></label><label>Number of questions<select id="questionCount"><option>5</option><option selected>10</option><option>15</option></select></label><button class="primary-btn" data-action="generate-practice">Generate practice set</button></div><p class="privacy-note-inline">Practice uses your on-device course documents and preserves the original question and page reference.</p></div></details></section>'+results;
+  return pageHead('RECALL IT. APPLY IT.','Practice & tests','Practise with questions written in the style of your own course assessments. Eduvia learns the format from your materials and grounds every new question in the course content.','<button class="secondary-btn" data-page="study">← Study studio</button>')+
+  '<section class="panel practice-setup"><details class="action-disclosure"><summary><div><h3>Build a practice set</h3><p>Choose a learning area, question style and number of questions</p></div><span class="disclosure-cta">＋ Build set</span></summary><div class="disclosure-body"><p>Eduvia studies the assessment style in your uploaded course documents, then writes new questions from the course content using similar wording, command verbs, structure and difficulty. Original document questions remain available separately.</p><div class="practice-controls"><label>Learning area<select id="practiceCourseSelect">'+courseOptions(course?.id||'')+'</select></label><label>Question style<select id="questionStyle"><option value="assessment" selected>Assessment-style practice (learn from course assessments)</option><option value="source">Original questions &amp; tasks from documents</option><option value="mcq">Objective questions from assessed concepts</option></select></label><label>Number of questions<select id="questionCount"><option>5</option><option selected>10</option><option>15</option></select></label><button class="primary-btn" data-action="generate-practice">Generate practice set</button></div><p class="privacy-note-inline">Practice uses your on-device course documents and preserves the original question and page reference.</p></div></details></section>'+results;
 }
 
 
@@ -646,11 +646,68 @@ function checkPracticeAnswers(){
 async function generatePractice(){
   const course=selectedCourse('practiceCourseSelect')||selectedCourse('practiceCourse')||data.courses[0];
   if(!course){toast('Import or add your learning-area list first.');return}
-  const count=Number(document.getElementById('questionCount')?.value)||10,style=document.getElementById('questionStyle')?.value||'source';
+  const count=Number(document.getElementById('questionCount')?.value)||10,style=document.getElementById('questionStyle')?.value||'assessment';
   const sources=await loadCourseText(course.id);
-  const generated=localPractice(course,sources,count,style);
-  if(!generated.questions.length){toast(style==='mcq'?'No verifiable objective question could be built from the concepts in the document’s own questions. Switch to Course questions & tasks to practise the original prompts.':'No actual questions, self-assessments, exercises or tasks were found in the linked documents. Eduvia will not turn ordinary paragraphs or legal notices into questions.');return}
-  studioPractice=generated;studioPracticeAttempt=null;if(generated.questions.length<count)toast('Selected '+generated.questions.length+' real questions/tasks from the document bank. Generate another set for different questions.');window.practiceCourseId=course.id;currentPage='practice';render();document.querySelector('.practice-results')?.scrollIntoView({behavior:'smooth',block:'start'});
+  let generated;
+  if(style==='assessment'){
+    const builder=window.eduStudyQuizCore;
+    const ai=window.eduIntelligenceClient;
+    if(!builder?.buildAssessmentStyleProfile||!ai?.generateAssessmentPractice){
+      toast('Assessment-style practice is not available in this app version. Refresh Eduvia and try again.');return;
+    }
+    const bank=builder.extractDocumentQuestions(sources,2000);
+    const profile=builder.buildAssessmentStyleProfile(bank);
+    const facts=builder.sourcePassages(sources);
+    const uniqueFacts=[];
+    const seenFacts=new Set();
+    facts.forEach((item,index)=>{
+      const key=builder.normalize(item.sentence||'');
+      if(!key||seenFacts.has(key))return;
+      seenFacts.add(key);
+      uniqueFacts.push({
+        id:'F'+(uniqueFacts.length+1),
+        text:item.sentence,
+        citation:item.citation||[item.source,item.location].filter(Boolean).join(' · ')
+      });
+    });
+    const examples=profile.examples.slice(0,16).map((item,index)=>({
+      id:'S'+(index+1),prompt:item.prompt,questionKind:item.questionKind,patterns:item.patterns
+    }));
+    if(examples.length<2){
+      toast('Eduvia needs at least two real assessment questions in the linked documents to learn this course’s question style. Original document questions are available in the other practice mode.');return;
+    }
+    if(uniqueFacts.length<4){
+      toast('There is not enough readable course content to write new questions safely. Check that the course materials are linked and readable.');return;
+    }
+    toast('Learning the assessment style and creating new questions from your course content…');
+    const result=await ai.generateAssessmentPractice({
+      course:course.name||course.code||'Course',
+      count,
+      styleProfile:profile,
+      assessmentExamples:examples,
+      sourceFacts:uniqueFacts.slice(0,32)
+    });
+    generated={
+      title:(course.code||course.name)+' · assessment-style practice',
+      source:'New questions generated in the style of '+bank.length+' source assessment questions, grounded in '+uniqueFacts.length+' course passages. These are practice questions, not official examination questions.',
+      questions:(result.questions||[]).map(item=>({
+        ...item,
+        question:item.prompt,
+        fromDocument:false,
+        generatedInAssessmentStyle:true
+      })),
+      requestedCount:count
+    };
+  }else{
+    generated=localPractice(course,sources,count,style);
+  }
+  if(!generated.questions.length){
+    toast(style==='mcq'?'No reliable objective questions could be built from the assessed course concepts.':'No original assessment questions were found. Add course assessment materials and try again.');
+    return;
+  }
+  studioPractice=generated;studioPracticeAttempt=null;
+  if(generated.questions.length<count)toast('Eduvia created '+generated.questions.length+' relevant questions. It did not invent unsupported course content.');
+  window.practiceCourseId=course.id;currentPage='practice';render();document.querySelector('.practice-results')?.scrollIntoView({behavior:'smooth',block:'start'});
 }
 
 document.addEventListener('change',e=>{if(e.target.id==='materialImportFile'&&e.target.files?.length>1){e.stopImmediatePropagation();toast('Add materials one file at a time so you can link each one to the right course.');handleStudioFile('material',e.target.files[0])}},true);

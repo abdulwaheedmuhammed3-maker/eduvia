@@ -157,6 +157,14 @@ test('assessment practice endpoint generates new questions from course facts in 
                 evidence: [{ id: 'F2', quote: 'Binary search repeatedly halves a sorted search interval.' }],
                 styleExampleId: 'S1',
                 stylePattern: 'comparison'
+              },
+              {
+                prompt: 'Explain an unrelated networking protocol that is not described in these course facts.',
+                questionKind: 'question',
+                answerGuidance: 'A model-generated answer that is not supported by the cited material.',
+                evidence: [{ id: 'F1', quote: 'This quotation is not present in the supplied linked-list source fact.' }],
+                styleExampleId: 'S1',
+                stylePattern: 'what-question'
               }
             ]
           })
@@ -195,6 +203,8 @@ test('assessment practice endpoint generates new questions from course facts in 
   assert.equal(response.status, 200);
   const body = await response.json();
   assert.equal(body.generatedCount, 2);
+  assert.ok(body.questions.every(item => item.verifiedEvidence.length > 0));
+  assert.ok(body.questions.every(item => !item.prompt.includes('unrelated networking protocol')));
   assert.equal(body.questions[0].generatedInAssessmentStyle, true);
   assert.equal(body.questions[0].citation, 'Page 12');
   assert.equal(body.questions[1].citation, 'Page 18');

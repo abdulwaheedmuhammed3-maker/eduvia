@@ -485,3 +485,38 @@ test('whole-document scan captures problem statements beginning with Given',()=>
   assert.ok(questions.some(item=>item.question.startsWith('Given two arrays of unordered numbers')));
   assert.ok(questions.every(item=>item.page==='265'));
 });
+
+
+test('assessment style profile learns course-specific verbs, structures and difficulty without regional assumptions',()=>{
+  const bank=[
+    {prompt:'Define an abstract data type.',questionKind:'task',citation:'Page 2'},
+    {prompt:'Enumerate four operations performed on a queue.',questionKind:'task',citation:'Page 4'},
+    {prompt:'Differentiate between an array and a linked list.',questionKind:'task',citation:'Page 8'},
+    {prompt:'Given the following sequence, construct a binary search tree and show each insertion.',questionKind:'task',citation:'Page 10'},
+    {prompt:'Write an algorithm to remove duplicate values from an array.',questionKind:'task',citation:'Page 12'},
+    {prompt:'What is the time complexity of binary search?',questionKind:'question',citation:'Page 14'},
+    {prompt:'Calculate the result of the postfix expression 5 2 + 3 *.',questionKind:'task',citation:'Page 16'}
+  ];
+  const profile=core.buildAssessmentStyleProfile(bank);
+
+  assert.equal(profile.assessmentCount,7);
+  assert.equal(profile.localeNeutral,true);
+  assert.ok(profile.commandVerbs.some(item=>item.name==='define'));
+  assert.ok(profile.commandVerbs.some(item=>item.name==='enumerate'));
+  assert.ok(profile.commandVerbs.some(item=>item.name==='differentiate'));
+  assert.ok(profile.promptPatterns.some(item=>item.name==='scenario-or-application'));
+  assert.ok(profile.promptPatterns.some(item=>item.name==='algorithm-or-programming-task'));
+  assert.ok(profile.promptPatterns.some(item=>item.name==='worked-problem'));
+  assert.ok(profile.examples.length>=5);
+  assert.ok(profile.examples.every(item=>item.prompt&&item.patterns.length));
+  assert.ok(profile.averageWords>0);
+  assert.ok(profile.commandPromptRate>0);
+});
+
+test('assessment pattern classifier distinguishes direct, comparison, applied and programming question formats',()=>{
+  assert.ok(core.assessmentPattern({prompt:'What is a queue?'}).includes('what-question'));
+  assert.ok(core.assessmentPattern({prompt:'Compare stacks and queues.'}).includes('comparison'));
+  assert.ok(core.assessmentPattern({prompt:'Given an array of values, find the duplicate items.'}).includes('scenario-or-application'));
+  assert.ok(core.assessmentPattern({prompt:'Write an algorithm to insert a node into a linked list.'}).includes('algorithm-or-programming-task'));
+  assert.ok(core.assessmentPattern({prompt:'Calculate the result of this expression.'}).includes('worked-problem'));
+});

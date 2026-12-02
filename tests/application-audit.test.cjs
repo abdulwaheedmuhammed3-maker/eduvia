@@ -533,3 +533,21 @@ test('assessment-style questions are generated from course facts and assessment 
  assert.ok(intelligence.includes('generatedInAssessmentStyle: true'));
  assert.ok(intelligence.includes('not official examination questions'));
 });
+
+
+test('assessment style practice uses course facts sampled across all source materials and keeps source questions separate',()=>{
+ assert.ok(quizCore.includes('function buildAssessmentStyleProfile(documentQuestions, options = {})'));
+ assert.ok(quizCore.includes('function selectDistributedSourceFacts(items, limit = 32)'));
+ assert.ok(studio.includes('builder.buildAssessmentStyleProfile(bank)'));
+ assert.ok(studio.includes('builder.selectDistributedSourceFacts(uniqueFacts,32)'));
+ assert.ok(studio.includes('sourceFacts:selectedFacts'));
+ assert.ok(studio.includes('value="assessment" selected'));
+ assert.ok(studio.includes('value="source"'));
+ assert.ok(!studio.includes('value="mcq">Objective questions from assessed concepts'));
+ assert.ok(studio.includes('generatedInAssessmentStyle?'));
+ assert.ok(intelligence.includes('generatedInAssessmentStyle: true'));
+ assert.ok(html.includes('assessment-style=1'));
+ assert.ok(html.includes('ai-tutor.js?v=ai-tutor-2&assessment-style=1'));
+ assert.ok(sw.includes("const CACHE = 'eduvia-v115-assessment-style-practice'"));
+ assert.ok(sw.includes('ai-tutor.js?v=ai-tutor-2&assessment-style=1'));
+});

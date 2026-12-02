@@ -418,10 +418,10 @@ test('whole-document scan extracts activity headings and all bullet instructions
   }]);
 
   assert.equal(questions.length,3,JSON.stringify(questions.map(q=>q.question)));
-  assert.match(questions[0].question,/Activity 1: Create a Record/);
+  assert.match(questions[0].question,/Create a Record of Your Firm/);
   assert.match(questions[0].question,/Assuming you own a company/);
   assert.match(questions[0].question,/perform some basic data operation/);
-  assert.match(questions[1].question,/Activity 2: Write a Recursive or Iterative Algorithm/);
+  assert.match(questions[1].question,/Write a Recursive or Iterative Algorithm/);
   assert.match(questions[1].question,/Visit a production plant/);
   assert.match(questions[1].question,/Show if the algorithm is iterative or recursive/);
   assert.match(questions[2].question,/Write a short program/);
@@ -457,9 +457,10 @@ test('whole-document scan includes activity match tasks and questions asked outs
 });
 
 test('a repeated question is represented once but retains every page occurrence in the whole-document bank',()=>{
+  const newline=String.fromCharCode(10);
   const questions=core.extractDocumentQuestions([
-    {name:'CSC 317_CSC 301.pdf',text:['[PAGE 49]','Tutor Marked Assessment','Define Data Structure.'].join('\\n')},
-    {name:'CSC 317_CSC 301.pdf',text:['[PAGE 48]','Self-Assessment','Define Data Structure.'].join('\\n')}
+    {name:'CSC 317_CSC 301.pdf',text:['[PAGE 49]','Tutor Marked Assessment','Define Data Structure.'].join(newline)},
+    {name:'CSC 317_CSC 301.pdf',text:['[PAGE 48]','Self-Assessment','Define Data Structure.'].join(newline)}
   ]);
   assert.equal(questions.length,1);
   assert.deepEqual(questions[0].occurrences.map(item=>item.page),['49','48']);

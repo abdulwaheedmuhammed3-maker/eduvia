@@ -425,7 +425,7 @@ test('whole-document scan extracts activity headings and all bullet instructions
   assert.match(questions[1].question,/Visit a production plant/);
   assert.match(questions[1].question,/Show if the algorithm is iterative or recursive/);
   assert.match(questions[2].question,/Write a short program/);
-  assert.match(questions[2].question,/C\\+\\+/);
+  assert.match(questions[2].question,/C\+\+/);
   assert.ok(questions.some(q=>q.page==='22'));
   assert.ok(questions.some(q=>q.page==='35'));
   assert.ok(questions.some(q=>q.page==='48'));

@@ -46,7 +46,7 @@
       .replace(/\s+/g, ' ').trim();
     const key = normalize(concept);
     if (!key || concept.length < 3 || concept.length > 64) return '';
-    if (COURSE_CODE_RE.test(concept) || ADMIN_PATTERNS.some(pattern => pattern.test(concept))) return '';
+    if (COURSE_CODE_RE.test(concept) || ADMIN_PATTERNS.some(pattern => pattern.test(concept)) || FACT_PREDICATE_RE.test(concept) || QUESTION_LEAD_RE.test(concept)) return '';
     const words = key.split(' ');
     if (words.length > 5 || words.every(word => STOP_WORDS.has(word))) return '';
     if (words.length === 1 && STOP_WORDS.has(words[0])) return '';

@@ -189,7 +189,7 @@ test('objective MCQs use distinct source-grounded distractors and retain source 
  assert.ok(quizCore.includes('function makeDescription(sentence, concept)'));
  assert.ok(quizCore.includes('Which concept is best described by this statement?'));
  assert.ok(quizCore.includes('selectedDistractors.map(candidate => candidate.concept)'));
- assert.ok(quizCore.includes('new Set(options.map(normalize)).size !== 4') === false);
+ assert.ok(quizCore.includes('new Set(options.map(normalize)).size !== 4'));
  assert.ok(quizCore.includes('citation: item.citation') || quizCore.includes('item.citation'));
 });
 

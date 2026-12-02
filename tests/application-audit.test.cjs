@@ -469,3 +469,17 @@ test('practice rotates through source questions and force-refreshes the installe
  assert.ok(sw.includes("const CACHE = 'eduvia-v113-tma-question-rotation'"));
  assert.ok(sw.includes('source-question-bank=2&tma=1&rotate=1'));
 });
+
+
+test('practice scans the full imported document, including all page markers, and reports whole-document coverage',()=>{
+ assert.ok(quizCore.includes('function activityHeading(value)'));
+ assert.ok(quizCore.includes('tutor[-\\s]?marked assessment(?:\\s+questions?)?'));
+ assert.ok(quizCore.includes('self[-\\s]?assessment(?:\\s+questions?)?'));
+ assert.ok(quizCore.includes('function extractDocumentQuestions(sources, limit = 2000)'));
+ assert.ok(studio.includes('extractDocumentQuestions?.(sources,2000)'));
+ assert.ok(studio.includes('const pagesScanned=scannedPageIds.size'));
+ assert.ok(studio.includes('const pagesWithQuestions=questionPageIds.size'));
+ assert.ok(studio.includes("' document pages · found '+questionBank.length+' unique questions/tasks across '"));
+ assert.ok(studio.includes('inActivity&&stripped.bullet'));
+ assert.ok(studio.includes('function generatePractice()'));
+});

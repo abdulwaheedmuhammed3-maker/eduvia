@@ -541,7 +541,7 @@ function localPractice(course,sources,count,style){
  if(style==='mcq'){
   const builder=window.eduStudyQuizCore;
   if(!builder)return {title:(course.code||course.name)+' · objective practice',source:'Objective quiz generation is unavailable',questions:[],requestedCount:count};
-  const questions=builder.buildObjectiveQuestions({title:course.name,reflection:{topics:topicList}},sources,topicList,count);
+  const questions=builder.buildObjectiveQuestions({title:course.name,courseName:course.name,courseCode:course.code,reflection:{topics:topicList}},sources,topicList,count);
   return {
    title:(course.code||course.name)+' · objective practice',
    source:questions.length?'Four-option questions built from your course material':'Not enough distinct course concepts to produce three reliable wrong options for each question',
@@ -1374,7 +1374,7 @@ function buildSessionQuiz(record,sources){
   const course=data.courses.find(item=>item.id===record.courseId);
   const builder=window.eduStudyQuizCore;
   if(!builder)return [];
-  return builder.buildObjectiveQuestions(record,sources,course?.topics||[],10);
+  return builder.buildObjectiveQuestions({...record,courseName:course?.name||'',courseCode:course?.code||''},sources,course?.topics||[],10);
 }
 
 

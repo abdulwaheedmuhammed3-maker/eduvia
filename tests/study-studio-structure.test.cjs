@@ -30,7 +30,9 @@ test('study completion uses objective multiple-choice questions and upgrades old
   assert.ok(source.includes("field('Key words from your study','keyPoints'"));
   assert.ok(!source.includes("if(keyPoints.length!==5)"));
   assert.ok(source.includes('openSessionQuiz(record.id)'));
-  assert.ok(source.includes('buildObjectiveQuestions(record,sources,course?.topics||[],10)'));
+  assert.ok(source.includes("courseName:course?.name||''"));
+  assert.ok(source.includes("courseCode:course?.code||''"));
+  assert.ok(source.includes('buildObjectiveQuestions({...record,courseName:course?.name||\'\',courseCode:course?.code||\'\'},sources,course?.topics||[],10)'));
   assert.ok(source.includes('objective-quiz-list'));
   assert.ok(source.includes('type="radio"'));
   assert.ok(source.includes('alreadyObjective'));

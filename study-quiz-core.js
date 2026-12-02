@@ -1,4 +1,4 @@
-/* Eduvia on-device objective quiz builder. Source-backed questions only. */
+/* Eduvia on-device objective quiz builder. Source-backed conceptual questions only. */
 (function (root, factory) {
   const api = factory();
   if (typeof module === 'object' && module.exports) module.exports = api;
@@ -16,6 +16,21 @@
     'methods process processes system systems using uses used work works'
   ).split(/\s+/));
 
+  const COURSE_CODE_RE = /\b[A-Z]{2,5}\s*[-/]?\s*\d{2,4}\b/i;
+  const ADMIN_PATTERNS = [
+    /\busers?\s+accepts?\s+to\s+be\s+bound\b/i,
+    /\bby\s+using\s+(?:the\s+)?content\b/i,
+    /\bterms?\s+of\s+(?:use|service)\b/i,
+    /\bopen\s+access\s+repository\b/i,
+    /\bcontent\s+authoring\s+course\b/i,
+    /\bcourse\s+authoring\b/i,
+    /\b(?:prepared|compiled|submitted|authored|edited)\s+by\b/i,
+    /\ball\s+rights\s+reserved\b|\bcopyright\b|\bISBN\b|\bISSN\b/i,
+    /\b(?:matriculation|registration)\s+(?:number|no\.?)\b/i
+  ];
+  const FACT_PREDICATE_RE = /\b(?:is|are|was|were|means|refers?\s+to|defined\s+as|describes?|defines?|stores?|connects?|follows?|uses?|contains?|consists?\s+of|comprises?|represents?|provides?|supports?|allows?|enables?|holds?|organizes?|organises?|divides?|halves|splits?|searches?|sorts?|retrieves?|requires?|has|have|can)\b/i;
+  const QUESTION_LEAD_RE = /^(?:what|why|how|which|define|explain|discuss|describe|list|state|write|fill|complete|answer)\b/i;
+
   const normalize = value => String(value || '').toLocaleLowerCase()
     .normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
     .replace(/[^a-z0-9+#]+/g, ' ').replace(/\s+/g, ' ').trim();
@@ -31,37 +46,56 @@
       .replace(/\s+/g, ' ').trim();
     const key = normalize(concept);
     if (!key || concept.length < 3 || concept.length > 64) return '';
+    if (COURSE_CODE_RE.test(concept) || ADMIN_PATTERNS.some(pattern => pattern.test(concept)) || FACT_PREDICATE_RE.test(concept) || QUESTION_LEAD_RE.test(concept)) return '';
     const words = key.split(' ');
-    if (words.length > 6 || words.every(word => STOP_WORDS.has(word))) return '';
+    if (words.length > 5 || words.every(word => STOP_WORDS.has(word))) return '';
+    if (words.length === 1 && STOP_WORDS.has(words[0])) return '';
     return concept;
   }
 
-  function addUnique(target, value) {
+  function addUnique(target, value, blockedConcepts) {
     const concept = cleanConcept(value);
     const key = normalize(concept);
-    if (concept && !target.some(item => normalize(item) === key)) target.push(concept);
-  }
-
-  function wordConcepts(value) {
-    const words = String(value || '').match(/[A-Za-z][A-Za-z0-9+#.-]{3,}/g) || [];
-    return words.filter(word => {
-      const key = normalize(word);
-      return key.length >= 4 && !STOP_WORDS.has(key) && !/^\d+$/.test(key);
-    });
+    if (!concept || blockedConcepts?.has(key) || target.some(item => normalize(item) === key)) return;
+    target.push(concept);
   }
 
   function splitSentences(value) {
     return String(value || '')
       .replace(/\r/g, '\n')
       .replace(/\[(?:SOURCE|PAGE|SLIDE|SECTION):?[^\]]*\]/gi, ' ')
-      .replace(/^\s*(?:[-*•]|\d+[.)])\s*/gm, '')
+      .replace(/^\s*(?:[-*•]|\d+[.)]|[A-D][.)])\s*/gm, '')
       .split(/(?<=[.!?])\s+|\n+/)
       .map(sentence => sentence.replace(/\s+/g, ' ').trim())
-      .filter(sentence => sentence.length >= 32 && sentence.length <= 420);
+      .filter(sentence => sentence.length >= 32 && sentence.length <= 300);
+  }
+
+  function looksLikeHeading(sentence) {
+    const text = String(sentence || '').trim();
+    const letters = text.replace(/[^A-Za-z]/g, '');
+    if (letters.length >= 8 && letters === letters.toLocaleUpperCase() && !/[.!?]$/.test(text)) return true;
+    if (/^(?:course|course code|course title|subject|author|department|faculty|school|university|semester|academic session|team)\s*[:\-]/i.test(text)) return true;
+    return false;
+  }
+
+  function isAdministrativeSentence(sentence) {
+    const text = String(sentence || '').trim();
+    return COURSE_CODE_RE.test(text) ||
+      ADMIN_PATTERNS.some(pattern => pattern.test(text)) ||
+      looksLikeHeading(text);
+  }
+
+  function isAcademicFactSentence(sentence) {
+    const text = String(sentence || '').trim();
+    if (text.length < 38 || text.length > 300 || isAdministrativeSentence(text) || QUESTION_LEAD_RE.test(text)) return false;
+    const words = text.match(/[A-Za-z0-9+#-]+/g) || [];
+    if (words.length < 6 || !FACT_PREDICATE_RE.test(text)) return false;
+    return true;
   }
 
   function sourcePassages(sources) {
     const output = [];
+    const seen = new Set();
     (Array.isArray(sources) ? sources : []).forEach(source => {
       if (!source || typeof source !== 'object') return;
       const fullText = String(source.text || '');
@@ -78,6 +112,10 @@
 
       units.forEach(unit => {
         splitSentences(unit.text).forEach(sentence => {
+          if (!isAcademicFactSentence(sentence)) return;
+          const identity = normalize(sentence);
+          if (seen.has(identity)) return;
+          seen.add(identity);
           output.push({
             sentence,
             source: String(source.name || source.source || 'Course material'),
@@ -101,19 +139,38 @@
     return term.length > 2 && text.includes(term);
   }
 
-  function maskPhrase(sentence, phrase) {
-    const escaped = String(phrase).replace(/[.*+?^\${}()|[\]\\]/g, '\\$&');
-    return sentence.replace(new RegExp(escaped, 'ig'), '_____');
+  function inferLeadingConcept(sentence) {
+    const predicate = /\s+(?:is|are|was|were|means|refers?\s+to|defined\s+as|describes?|defines?|stores?|connects?|follows?|uses?|contains?|consists?\s+of|comprises?|represents?|provides?|supports?|allows?|enables?|holds?|organizes?|organises?|divides?|halves|splits?|searches?|sorts?|retrieves?|requires?|has|have|can)\b/i;
+    const match = String(sentence || '').match(/^(.+?)\s+(?:is|are|was|were|means|refers?\s+to|defined\s+as|describes?|defines?|stores?|connects?|follows?|uses?|contains?|consists?\s+of|comprises?|represents?|provides?|supports?|allows?|enables?|holds?|organizes?|organises?|divides?|halves|splits?|searches?|sorts?|retrieves?|requires?|has|have|can)\b/i);
+    if (!match || !predicate.test(sentence)) return '';
+    const subject = match[1]
+      .replace(/^(?:a|an|the)\s+/i, '')
+      .replace(/\s+(?:repeatedly|usually|generally|typically|often|always|sometimes|commonly)$/i, '')
+      .trim();
+    if (!subject || subject.split(/\s+/).length > 4 || /[,;:]/.test(subject)) return '';
+    return cleanConcept(subject);
   }
 
   function chooseAnswer(sentence, explicitConcepts) {
     const matches = explicitConcepts.filter(term => containsPhrase(sentence, term));
-    if (matches.length) {
-      return matches.sort((a, b) => normalize(b).length - normalize(a).length)[0];
-    }
-    const words = wordConcepts(sentence).filter(word => containsPhrase(sentence, word));
-    if (!words.length) return '';
-    return words.sort((a, b) => b.length - a.length)[0];
+    if (matches.length) return matches.sort((a, b) => normalize(b).length - normalize(a).length)[0];
+    return inferLeadingConcept(sentence);
+  }
+
+  function makeDescription(sentence, concept) {
+    const source = String(sentence || '');
+    const term = String(concept || '');
+    const index = source.toLocaleLowerCase().indexOf(term.toLocaleLowerCase());
+    if (index < 0) return '';
+    let description = source.slice(0, index) + source.slice(index + term.length);
+    description = description
+      .replace(/^\s*[,;:—–-]+\s*/, '')
+      .replace(/^\s*(?:is|are|was|were|means|refers?\s+to|defined\s+as)\b\s*/i, '')
+      .replace(/^\s*[,;:—–-]+\s*/, '')
+      .replace(/[.!?]+\s*$/, '')
+      .trim();
+    if (description.length < 18 || description.length > 240) return '';
+    return description.charAt(0).toLocaleLowerCase() + description.slice(1);
   }
 
   function stableHash(value) {
@@ -135,25 +192,30 @@
   }
 
   function isObjectiveQuestion(question) {
-    return !!question &&
-      Array.isArray(question.options) &&
-      question.options.length === 4 &&
-      new Set(question.options.map(normalize)).size === 4 &&
-      Number.isInteger(question.correctOption) &&
-      question.correctOption >= 0 &&
-      question.correctOption <= 3;
+    if (!question || question.qualityVersion !== 2) return false;
+    const prompt = String(question.prompt || question.question || '').trim();
+    const options = Array.isArray(question.options) ? question.options : [];
+    if (!/^Which concept is best described by this statement\? “.+”$/i.test(prompt)) return false;
+    if (/_{3,}|\bpublication\b|\bterms? of use\b|\bopen access repository\b/i.test(prompt)) return false;
+    if (options.length !== 4 || new Set(options.map(normalize)).size !== 4) return false;
+    if (!options.every(option => cleanConcept(option) && normalize(option) === normalize(cleanConcept(option)))) return false;
+    if (!Number.isInteger(question.correctOption) || question.correctOption < 0 || question.correctOption > 3) return false;
+    return normalize(options[question.correctOption]) === normalize(question.answer);
   }
 
   function buildObjectiveQuestions(record, sources, courseTopics, count) {
-    const reflection = record && record.reflection || {};
+    const context = record && typeof record === 'object' ? record : {};
+    const reflection = context.reflection || {};
+    const blockedConcepts = new Set(
+      [context.courseName, context.courseTitle, context.courseCode, context.code]
+        .map(normalize).filter(Boolean)
+    );
     const passages = sourcePassages(sources);
     const explicitConcepts = [];
-    asList(courseTopics).forEach(value => addUnique(explicitConcepts, value));
-    asList(reflection.topics).forEach(value => addUnique(explicitConcepts, value));
-    passages.forEach(item => {
-      const section = item.section || item.location.replace(/^Page \d+$|^Slide \d+$/i, '');
-      if (section) addUnique(explicitConcepts, section);
-    });
+    const addConcept = value => addUnique(explicitConcepts, value, blockedConcepts);
+
+    asList(courseTopics).forEach(addConcept);
+    asList(reflection.topics).forEach(addConcept);
 
     const learnedPoints = [
       ...asList(reflection.keyPoints),
@@ -162,59 +224,79 @@
     ];
     learnedPoints.forEach(value => {
       const text = String(value || '').trim();
-      if (text && text.length <= 64) addUnique(explicitConcepts, text);
+      if (text && text.length <= 64) addConcept(text);
     });
 
-    const allConcepts = explicitConcepts.slice();
-    passages.forEach(item => wordConcepts(item.sentence).forEach(word => addUnique(allConcepts, word)));
-    learnedPoints.forEach(value => wordConcepts(value).forEach(word => addUnique(allConcepts, word)));
+    const factsByConcept = new Map();
+    passages.forEach(item => {
+      const concept = chooseAnswer(item.sentence, explicitConcepts);
+      if (!concept || blockedConcepts.has(normalize(concept))) return;
+      const key = normalize(concept);
+      if (!factsByConcept.has(key)) factsByConcept.set(key, { ...item, concept });
+    });
 
+    const facts = Array.from(factsByConcept.values());
     const wanted = Math.max(1, Math.min(30, Math.floor(Number(count) || 10)));
     const questions = [];
-    const seen = new Set();
+    const seenConcepts = new Set();
 
-    passages.forEach((item, passageIndex) => {
+    facts.forEach((item, factIndex) => {
       if (questions.length >= wanted) return;
-      const answer = chooseAnswer(item.sentence, explicitConcepts);
-      if (!answer) return;
+      const conceptKey = normalize(item.concept);
+      if (seenConcepts.has(conceptKey)) return;
 
-      const masked = maskPhrase(item.sentence, answer);
-      if (masked === item.sentence) return;
-      const excludedSet = new Set(normalize(item.sentence).split(' '));
-      const distractors = [];
-      const addDistractor = value => {
-        const concept = cleanConcept(value);
-        const key = normalize(concept);
-        if (!concept || key === normalize(answer) || excludedSet.has(key) ||
-            containsPhrase(item.sentence, concept) ||
-            distractors.some(existing => normalize(existing) === key)) return;
-        distractors.push(concept);
-      };
+      const distractors = facts
+        .filter(candidate =>
+          normalize(candidate.concept) !== conceptKey &&
+          !containsPhrase(candidate.sentence, item.concept) &&
+          !containsPhrase(item.sentence, candidate.concept)
+        )
+        .sort((a, b) => {
+          const aSource = a.source === item.source ? 0 : 1;
+          const bSource = b.source === item.source ? 0 : 1;
+          return aSource - bSource ||
+            Math.abs(a.sentence.length - item.sentence.length) -
+            Math.abs(b.sentence.length - item.sentence.length);
+        });
 
-      explicitConcepts.forEach(addDistractor);
-      allConcepts.forEach(addDistractor);
-      if (distractors.length < 3) return;
+      const selectedDistractors = [];
+      const usedDistractorConcepts = new Set();
+      for (const candidate of distractors) {
+        const key = normalize(candidate.concept);
+        if (usedDistractorConcepts.has(key)) continue;
+        if (selectedDistractors.some(existing => normalize(existing.sentence) === normalize(candidate.sentence))) continue;
+        usedDistractorConcepts.add(key);
+        selectedDistractors.push(candidate);
+        if (selectedDistractors.length === 3) break;
+      }
+      if (selectedDistractors.length !== 3) return;
 
-      const choices = shuffled([answer, ...distractors.slice(0, 3)], item.source + ':' + item.location + ':' + passageIndex + ':' + item.sentence);
-      const correctOption = choices.findIndex(option => normalize(option) === normalize(answer));
-      const identity = normalize(item.sentence) + '|' + normalize(answer);
-      if (seen.has(identity) || !isObjectiveQuestion({ options: choices, correctOption })) return;
-      seen.add(identity);
-
-      const prompt = 'Which term best completes this statement from your course material? “' + masked + '”';
-      questions.push({
+      const description = makeDescription(item.sentence, item.concept);
+      if (!description) return;
+      const correctAnswer = item.concept;
+      const rawOptions = [correctAnswer, ...selectedDistractors.map(candidate => candidate.concept)];
+      const options = shuffled(rawOptions, item.source + ':' + item.location + ':' + factIndex + ':' + item.sentence);
+      const correctOption = options.findIndex(option => normalize(option) === normalize(correctAnswer));
+      const prompt = 'Which concept is best described by this statement? “' + description + '”';
+      const question = {
         prompt,
         question: prompt,
-        answer,
-        options: choices,
+        answer: correctAnswer,
+        concept: item.concept,
+        options,
         correctOption,
         explanation: item.sentence,
         source: item.source,
         location: item.location,
         citation: item.citation,
         materialId: item.materialId,
-        type: 'objective'
-      });
+        type: 'objective',
+        qualityVersion: 2
+      };
+
+      if (!isObjectiveQuestion(question)) return;
+      questions.push(question);
+      seenConcepts.add(conceptKey);
     });
 
     return questions;

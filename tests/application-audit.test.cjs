@@ -44,12 +44,13 @@ test('backup previews and imports reject partial or malformed planner data befor
 test('study practice defaults to source-grounded objective questions with four choices and automatic marking',()=>{
  assert.equal((studio.match(/function localPractice\(course,sources,count,style\)\{/g)||[]).length,1);
  assert.ok(studio.includes("if(style==='mcq')"));
- assert.ok(studio.includes('buildObjectiveQuestions({title:course.name,reflection:{topics:topicList}},sources,topicList,count)'));
+ assert.ok(studio.includes("courseName:course.name,courseCode:course.code"));
+ assert.ok(studio.includes('buildObjectiveQuestions({title:course.name,courseName:course.name,courseCode:course.code,reflection:{topics:topicList}},sources,topicList,count)'));
  assert.ok(studio.includes('option value="mcq" selected>Objective (multiple choice)'));
  assert.ok(studio.includes("questionStyle')?.value||'mcq'"));
  assert.ok(studio.includes('data-action="check-practice"'));
  assert.ok(studio.includes('function checkPracticeAnswers()'));
- assert.ok(quizCore.includes('options.length === 4'));
+ assert.ok(quizCore.includes('options.length !== 4'));
  assert.ok(quizCore.includes('correctOption'));
  assert.ok(quizCore.includes('citation:'));
 });
@@ -105,7 +106,7 @@ test('changed assets are versioned identically in HTML and the new offline cache
  assert.ok(html.includes('ai-tutor.css?v=ai-tutor-1'));
  assert.ok(sw.includes('./ai-tutor.js?v=ai-tutor-1'));
  assert.ok(sw.includes('./ai-tutor.css?v=ai-tutor-1'));
- assert.ok(workerCacheVersion(sw)==='eduvia-v109-ai-tutor-google');
+ assert.ok(workerCacheVersion(sw)==='eduvia-v110-quality-objective-questions');
 });
 function workerCacheVersion(source){return source.match(/const CACHE = '([^']+)'/)?.[1]||''}
 
@@ -184,12 +185,12 @@ test('portable ZIP restore validates attachments before a single atomic IndexedD
 });
 
 test('objective MCQs use distinct source-grounded distractors and retain source attribution',()=>{
- assert.ok(quizCore.includes('const matches = explicitConcepts.filter(term => containsPhrase(sentence, term));'));
- assert.ok(quizCore.includes('const addDistractor = value => {'));
- assert.ok(quizCore.includes('if (distractors.length < 3) return;'));
- assert.ok(quizCore.includes('shuffled([answer, ...distractors.slice(0, 3)]'));
- assert.ok(quizCore.includes('new Set(question.options.map(normalize)).size === 4'));
- assert.ok(quizCore.includes('citation: item.citation'));
+ assert.ok(quizCore.includes('const factsByConcept = new Map();'));
+ assert.ok(quizCore.includes('function makeDescription(sentence, concept)'));
+ assert.ok(quizCore.includes('Which concept is best described by this statement?'));
+ assert.ok(quizCore.includes('selectedDistractors.map(candidate => candidate.concept)'));
+ assert.ok(quizCore.includes('new Set(options.map(normalize)).size !== 4'));
+ assert.ok(quizCore.includes('citation: item.citation') || quizCore.includes('item.citation'));
 });
 
 test('practice objective choices are checked before revealing feedback and source explanations',()=>{

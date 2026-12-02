@@ -23,26 +23,27 @@
     return safe.replace(/\r\n?/g,'\n').replace(/\n/g,'<br>');
   }
   function cleanTranscript(value){
-    return String(value||'').replace(/\r/g,'').split('\n').filter(line=>{
+    const lines=String(value||'').replace(/\r/g,'').split('\n').map(line=>{
       const trimmed=line.trim();
-      if(!trimmed)return true;
-      if(/^WEBVTT(?:\s|$)/i.test(trimmed))return false;
-      if(/^\d{1,5}$/.test(trimmed))return false;
-      if(/^\d{2}:\d{2}(?::\d{2})?[.,]\d{3}\s+-->\s+\d{2}:\d{2}(?::\d{2})?[.,]\d{3}/.test(trimmed))return false;
-      if(/^(NOTE|STYLE|REGION)(?:\s|$)/.test(trimmed))return false;
+      if(!trimmed)return line;
+      if(/^WEBVTT(?:\s|$)/i.test(trimmed))return null;
+      if(/^\d{1,5}$/.test(trimmed))return null;
+      if(/^\d{2}:\d{2}(?::\d{2})?[.,]\d{3}\s+-->\s+\d{2}:\d{2}(?::\d{2})?[.,]\d{3}/.test(trimmed))return null;
+      if(/^(NOTE|STYLE|REGION)(?:\s|$)/.test(trimmed))return null;
 
       // Remove repeated textbook running headers, page footers and decorative credits.
-      if(/^DATA STRUCTURE AND ALGORITHM(?:\s+\d+)?$/i.test(trimmed))return false;
-      if(/^(?:Basic Data Types and their Associated Operation|Composite Data Type and their Implementation|Abstract Data Types \(ADT\)|Graphs and Graph Algorithm)$/i.test(trimmed))return false;
-      if(/^Reading time\s*:/i.test(trimmed))return false;
-      if(/^(?:Photo by|Source)\s*:/i.test(trimmed))return false;
-      if(/^(?:Main Content|Introduction)$/i.test(trimmed))return false;
+      if(/^DATA STRUCTURE AND ALGORITHM(?:\s+\d+)?$/i.test(trimmed))return null;
+      if(/^(?:Basic Data Types and their Associated Operation|Composite Data Type and their Implementation|Abstract Data Types \(ADT\)|Graphs and Graph Algorithm)$/i.test(trimmed))return null;
+      if(/^Reading time\s*:/i.test(trimmed))return null;
+      if(/^(?:Photo by|Source)\s*:/i.test(trimmed))return null;
+      if(/^(?:Main Content|Introduction)$/i.test(trimmed))return null;
 
-      // Keep unit structure as citation metadata instead of mixing it into a teaching sentence.
+      // Convert unit headings to section markers so they remain useful citations, not quiz statements.
       const unit=trimmed.match(/^Unit\s+(\d+)\s*(?::\s*(.+))?$/i);
       if(unit)return '[SECTION: Unit '+unit[1]+(unit[2]?' — '+unit[2]:'')+']';
-      return true;
-    }).join('\n').replace(/\n{3,}/g,'\n\n').trim();
+      return line;
+    }).filter(line=>line!==null);
+    return lines.join('\n').replace(/\n{3,}/g,'\n\n').trim();
   }
 
   function extractPdfTextItems(items){

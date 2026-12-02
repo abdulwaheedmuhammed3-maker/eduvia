@@ -46,9 +46,9 @@ test('backup previews and imports reject partial or malformed planner data befor
 
 test('practice sets are extracted from document questions and tasks instead of generated from arbitrary passages',()=>{
  assert.equal((studio.match(/function localPractice\(course,sources,count,style\)\{/g)||[]).length,1);
- assert.ok(quizCore.includes('function extractDocumentQuestions(sources, limit = 100)'));
- assert.ok(studio.includes('extractDocumentQuestions?.(sources,500)'));
- assert.ok(studio.includes("Randomly selected '+questions.length+' of '+questionBank.length+' original questions/tasks found in your uploaded documents"));
+ assert.ok(quizCore.includes('function extractDocumentQuestions(sources, limit = 2000)'));
+ assert.ok(studio.includes('extractDocumentQuestions?.(sources,2000)'));
+ assert.ok(studio.includes("bankSummary+' · this set contains '+questions.length+' questions/tasks"));
  assert.ok(studio.includes("option value=\"source\" selected>Course questions &amp; tasks from documents</option>"));
  assert.ok(studio.includes("No actual questions, self-assessments, exercises or tasks were found"));
  assert.ok(studio.includes('questionKind:item.questionKind'));
@@ -458,16 +458,16 @@ test('lecture imports process every PDF page and create comprehensive long-docum
 
 
 test('practice rotates through source questions and force-refreshes the installed service-worker cache',()=>{
- assert.ok(quizCore.includes('tutor[-\\s]?marked assessment questions?'));
- assert.ok(quizCore.includes('if (question.length < 8 || question.length > 420'));
+ assert.ok(quizCore.includes('tutor[-\\s]?marked assessment(?:\\s+questions?)?'));
+ assert.ok(quizCore.includes('if (question.length < 8 || question.length > 1600'));
  assert.ok(quizCore.includes('function selectDocumentQuestions(questions, count, previousIds = [], random = Math.random)'));
  assert.ok(studio.includes("selectFresh(questionBank,count)"));
  assert.ok(studio.includes("eduvia-source-practice-history-v1:"));
  assert.ok(studio.includes("style=document.getElementById('questionStyle')?.value||'source'"));
  assert.ok(!studio.slice(studio.indexOf('function localPractice'),studio.indexOf('function checkPracticeAnswers')).includes('questionBank.slice(0,count)'));
- assert.ok(html.includes('source-question-bank=2&tma=1&rotate=1'));
+ assert.ok(html.includes('source-question-bank=3&whole-document-scan=1&all-activities=1'));
  assert.ok(sw.includes("const CACHE = 'eduvia-v114-whole-document-question-bank'"));
- assert.ok(sw.includes('source-question-bank=2&tma=1&rotate=1'));
+ assert.ok(sw.includes('source-question-bank=3&whole-document-scan=1&all-activities=1'));
 });
 
 
@@ -480,6 +480,6 @@ test('practice scans the full imported document, including all page markers, and
  assert.ok(studio.includes('const pagesScanned=scannedPageIds.size'));
  assert.ok(studio.includes('const pagesWithQuestions=questionPageIds.size'));
  assert.ok(studio.includes("' document pages · found '+questionBank.length+' unique questions/tasks across '"));
- assert.ok(studio.includes('inActivity&&stripped.bullet'));
+ assert.ok(quizCore.includes('if(inActivity){'));
  assert.ok(studio.includes('function generatePractice()'));
 });

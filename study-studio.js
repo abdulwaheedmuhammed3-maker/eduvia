@@ -670,6 +670,7 @@ async function generatePractice(){
         citation:item.citation||[item.source,item.location].filter(Boolean).join(' · ')
       });
     });
+    const selectedFacts=builder.selectDistributedSourceFacts(uniqueFacts,32);
     const examples=profile.examples.slice(0,16).map((item,index)=>({
       id:'S'+(index+1),prompt:item.prompt,questionKind:item.questionKind,patterns:item.patterns
     }));
@@ -687,7 +688,7 @@ async function generatePractice(){
         count,
         styleProfile:profile,
         assessmentExamples:examples,
-        sourceFacts:uniqueFacts.slice(0,32)
+        sourceFacts:selectedFacts
       });
     }catch(error){
       toast(error?.message||'Eduvia could not create assessment-style questions from the linked course documents.');
@@ -695,7 +696,7 @@ async function generatePractice(){
     }
     generated={
       title:(course.code||course.name)+' · assessment-style practice',
-      source:'New questions generated in the style of '+bank.length+' source assessment questions, grounded in '+uniqueFacts.length+' course passages. These are practice questions, not official examination questions.',
+      source:'New questions generated in the style of '+bank.length+' source assessment questions, using '+selectedFacts.length+' representative course passages sampled across the uploaded documents. These are practice questions, not official examination questions.',
       questions:(result.questions||[]).map(item=>({
         ...item,
         question:item.prompt,

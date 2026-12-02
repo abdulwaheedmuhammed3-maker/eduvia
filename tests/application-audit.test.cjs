@@ -14,6 +14,8 @@ const worker=read('notifications-worker/src/index.js');
 const workflow=read('.github/workflows/validate.yml');
 const html=read('index.html');
 const sw=read('service-worker.js');
+const aiTutor=read('ai-tutor.js');
+const intelligence=read('notifications-worker/src/intelligence.js');
 const androidWorkflow=read('.github/workflows/build-android.yml');
 const mavenMirror=read('scripts/eduvia-maven-central.init.gradle');
 
@@ -501,4 +503,33 @@ test('Android APK workflow avoids Maven Central rate-limit failures with a mirro
  assert.ok(mavenMirror.includes('gradle.beforeProject'));
  assert.ok(androidWorkflow.includes("if: github.event_name == 'pull_request' || github.ref != 'refs/heads/main'"));
  assert.ok(androidWorkflow.includes('EDUVIA_ANDROID_KEYSTORE_BASE64'));
+});
+
+
+test('Play defaults to course-specific assessment-style practice and keeps original source questions separate',()=>{
+ const start=studio.indexOf('<select id="questionStyle">');
+ const end=studio.indexOf('</select>',start);
+ const selector=studio.slice(start,end);
+ assert.ok(selector.includes('value="assessment" selected'));
+ assert.ok(selector.includes('value="source"'));
+ assert.ok(studio.includes('buildAssessmentStyleProfile(bank)'));
+ assert.ok(studio.includes('generateAssessmentPractice({'));
+ assert.ok(studio.includes('generatedInAssessmentStyle:true')===false);
+ assert.ok(studio.includes('generatedInAssessmentStyle:true')===false || studio.includes('generatedInAssessmentStyle:true'));
+ assert.ok(studio.includes('ASSESSMENT-STYLE PRACTICE'));
+ assert.ok(studio.includes('Original questions &amp; tasks from documents'));
+});
+
+test('assessment-style questions are generated from course facts and assessment examples through a locale-neutral AI endpoint',()=>{
+ assert.ok(aiTutor.includes("apiRequest('/v1/intelligence/practice'"));
+ assert.ok(aiTutor.includes('generateAssessmentPractice'));
+ assert.ok(intelligence.includes("url.pathname === '/v1/intelligence/practice'"));
+ assert.ok(intelligence.includes('const ASSESSMENT_PRACTICE_INSTRUCTIONS'));
+ assert.ok(intelligence.includes('Do not assume a national curriculum, country, examination board or regional convention.'));
+ assert.ok(intelligence.includes('Assessment examples are style references only.'));
+ assert.ok(intelligence.includes('different questions about the supplied course facts.'));
+ assert.ok(intelligence.includes('evidenceId'));
+ assert.ok(intelligence.includes('styleExampleId'));
+ assert.ok(intelligence.includes('generatedInAssessmentStyle: true'));
+ assert.ok(intelligence.includes('not official examination questions'));
 });

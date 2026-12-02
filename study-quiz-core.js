@@ -449,7 +449,7 @@
       .slice(0,2000);
     const verbCounts=new Map(),patternCounts=new Map(),kindCounts=new Map();
     let wordTotal=0,multipartCount=0,commandCount=0;
-    const examples=[],seenPatterns=new Set();
+    const examples=[],patternExampleCounts=new Map();
     questions.forEach((item,index)=>{
       const prompt=String(item.prompt||item.question||'').trim();
       const clean=stripQuestionPrefix(prompt).text;
@@ -463,8 +463,9 @@
       const kind=item.questionKind||'question';
       kindCounts.set(kind,(kindCounts.get(kind)||0)+1);
       const primary=pattern[0]||'direct-question';
-      if(examples.length<24&&!seenPatterns.has(primary)){
-        seenPatterns.add(primary);
+      const representativeCount=patternExampleCounts.get(primary)||0;
+      if(examples.length<24&&representativeCount<4){
+        patternExampleCounts.set(primary,representativeCount+1);
         examples.push({
           id:'style-'+(index+1),
           prompt:prompt.slice(0,700),

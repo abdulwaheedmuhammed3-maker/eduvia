@@ -133,7 +133,7 @@
     return output;
   }
 
-  const QUESTION_SECTION_RE = /^(?:self[-\s]?assessment questions?|review questions?|revision questions?|tutorial questions?|practice questions?|questions? for (?:review|discussion)|discussion questions?|end[-\s]?of[-\s]?unit questions?|chapter review questions?|review exercises?|exercise(?:s)?|assignment(?:s)?|activities|tasks|problems?|problem set|homework|practical exercises?|programming exercises?|test your understanding|check your understanding|assessment questions?)(?:\b|[\s:().\d-])/i;
+  const QUESTION_SECTION_RE = /^(?:self[-\s]?assessment questions?|tutor[-\s]?marked assessment questions?|tutor assessment questions?|tma questions?|review(?: and discussion)? questions?|revision questions?|study questions?|tutorial questions?|practice questions?|past questions?|previous examination questions?|exam(?:ination)? questions?|multiple[- ]choice questions?|quiz questions?|question bank|questions? for (?:review|discussion)|discussion questions?|chapter review questions?|end[-\s]?of[-\s]?unit questions?|review exercises?|revision exercises?|class exercises?|practical exercises?|programming exercises?|exercise(?:s)?|assignment(?:s)?|activities|tasks|problems?|problem set|homework|try it yourself|test your understanding|check your understanding|assessment questions?)(?:\b|[\s:().\d-])/i;
   const QUESTION_START_RE = /^(?:what|why|how|which|when|where|who|whom|whose)\b/i;
   const TASK_START_RE = /^(?:define|explain|describe|discuss|list|state|mention|identify|differentiate|distinguish|compare|contrast|enumerate|illustrate|outline|give|write|draw|construct|design|calculate|solve|show|demonstrate|trace|develop|implement|evaluate|analyse|analyze|examine|justify|specify|name|suggest|indicate|find|prove|tabulate|complete|perform|prepare|classify|summarise|summarize|derive|compute|select|choose|arrange|convert|briefly|using|suppose|assume|consider|create|formulate|propose|investigate|measure|record|plot|sketch)\b/i;
   const PROMPT_LEAD_SOURCE = '(?:what|why|how|which|when|where|who|whom|whose|define|explain|describe|discuss|list|state|mention|identify|differentiate|distinguish|compare|contrast|enumerate|illustrate|outline|give|write|draw|construct|design|calculate|solve|show|demonstrate|trace|develop|implement|evaluate|analyse|analyze|examine|justify|specify|name|suggest|indicate|find|prove|tabulate|complete|perform|prepare|classify|summarise|summarize|derive|compute|select|choose|arrange|convert|briefly|using|suppose|assume|consider|create|formulate|propose|investigate|measure|record|plot|sketch)';
@@ -182,8 +182,33 @@
       .replace(/\s+(?=(?:question|q|saq|task|activity|exercise|assignment)\s*(?:no\.?\s*)?[\w.-]*\s*[:.)-])/gi, '\n')
       .replace(/\s+(?=\[(?:question|q|saq|task|activity|exercise|assignment)\s*[\w.-]*\])/gi, '\n')
       .replace(/\s+(?=(?:self[-\s]?assessment questions?|review(?: and discussion)? questions?|revision questions?|study questions?|tutorial questions?|practice questions?|past questions?|previous examination questions?|exam(?:ination)? questions?|multiple[- ]choice questions?|quiz questions?|question bank|questions? for (?:review|discussion)|discussion questions?|chapter review questions?|end[-\s]?of[-\s]?unit questions?|review exercises?|revision exercises?|class exercises?|practical exercises?|programming exercises?|exercises?|assignments?|homework|activities|tasks?|problems?|problem set|try it yourself|test your understanding|check your understanding|assessment questions?)\b)/gi, '\n')
-      .replace(new RegExp('((?:self[-\\s]?assessment questions?|review questions?|revision questions?|tutorial questions?|practice questions?|questions for discussion|discussion questions?|end[-\\s]?of[-\\s]?unit questions?|exercises?|assignments?|activities|tasks?|problems?|problem set|test your understanding|check your understanding|assessment questions?))\\s*(?=(?:\\d{1,2}[.)]\\s*)?' + lead + '\\b)', 'gi'), '$1\n');
+      .replace(new RegExp('((?:self[-\\s]?assessment questions?|tutor[-\\s]?marked assessment questions?|tutor assessment questions?|tma questions?|review(?: and discussion)? questions?|revision questions?|study questions?|tutorial questions?|practice questions?|past questions?|previous examination questions?|exam(?:ination)? questions?|multiple[- ]choice questions?|quiz questions?|question bank|questions? for (?:review|discussion)|discussion questions?|chapter review questions?|end[-\\s]?of[-\\s]?unit questions?|review exercises?|revision exercises?|class exercises?|practical exercises?|programming exercises?|exercises?|assignments?|homework|activities|tasks?|problems?|problem set|try it yourself|test your understanding|check your understanding|assessment questions?))\\s*(?=(?:\\d{1,2}[.)]\\s*)?' + lead + '\\b)', 'gi'), '$1\n');
     return text.split(/\n+/).map(line => line.trim()).filter(Boolean);
+  }
+
+  function documentQuestionId(item) {
+    return normalize([
+      item?.source || item?.name || '',
+      item?.location || '',
+      item?.prompt || item?.question || ''
+    ].join(' | '));
+  }
+
+  function selectDocumentQuestions(questions, count, previousIds = [], random = Math.random) {
+    const list = Array.isArray(questions) ? questions.slice() : [];
+    const wanted = Math.max(1, Math.min(50, Math.floor(Number(count) || 10)));
+    if (list.length <= wanted) return list;
+
+    const recent = new Set((Array.isArray(previousIds) ? previousIds : []).map(String));
+    const fresh = list.filter(item => !recent.has(documentQuestionId(item)));
+    const pool = (fresh.length >= wanted ? fresh : list).slice();
+
+    for (let i = pool.length - 1; i > 0; i--) {
+      const sample = Number(random());
+      const j = Math.max(0, Math.min(i, Math.floor((Number.isFinite(sample) ? sample : 0) * (i + 1))));
+      [pool[i], pool[j]] = [pool[j], pool[i]];
+    }
+    return pool.slice(0, wanted);
   }
 
   function extractDocumentQuestions(sources, limit = 100) {
@@ -207,11 +232,11 @@
           .replace(/^[\s"'“”‘’]+|[\s"'“”‘’]+$/g, '')
           .replace(/[ \t]+([,;:.!?])/g, '$1');
         pending = null;
-        if (question.length < 20 || question.length > 320 || isDocumentFrontMatter(question)) return;
+        if (question.length < 8 || question.length > 420 || isDocumentFrontMatter(question)) return;
         const clean = stripQuestionPrefix(question).text;
         if (!clean || isDocumentFrontMatter(clean)) return;
         const words = clean.match(/[A-Za-z0-9+#-]+/g) || [];
-        if (words.length < 5) return;
+        if (words.length < 2) return;
 
         const isQuestion = QUESTION_START_RE.test(clean) && (/\?/.test(question) || sourceItem.numbered || sourceItem.inQuestionSection);
         const isTask = TASK_START_RE.test(clean);
@@ -482,5 +507,5 @@
     return questions;
   }
 
-  return { buildObjectiveQuestions, isObjectiveQuestion, extractDocumentQuestions, sourcePassages, normalize };
+  return { buildObjectiveQuestions, isObjectiveQuestion, extractDocumentQuestions, selectDocumentQuestions, documentQuestionId, sourcePassages, normalize };
 });

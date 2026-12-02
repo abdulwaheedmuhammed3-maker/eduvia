@@ -260,7 +260,7 @@
         if (isQuestionSectionHeading(rawLine)) {
           flush();
           inQuestionSection = true;
-          section = rawLine;
+          if (!section || isQuestionSectionHeading(section)) section = rawLine;
           continue;
         }
         if (isLikelyOtherHeading(rawLine)) {

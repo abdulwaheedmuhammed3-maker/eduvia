@@ -158,7 +158,7 @@
   }
 
   function isQuestionSectionHeading(value) {
-    const text=String(value || '').replace(/^\s*(?:unit\s+\d+\s*[:.-]\s*)?/i, '').trim();
+    const text=String(value || '').replace(/^\s*(?:unit\s+\d+\s*[:.-]?\s*)?/i, '').trim();
     const prefixed=stripQuestionPrefix(text);
     if(prefixed.numbered&&(QUESTION_START_RE.test(prefixed.text)||TASK_START_RE.test(prefixed.text)))return false;
     return QUESTION_SECTION_RE.test(text);
@@ -180,7 +180,7 @@
       .replace(new RegExp('([!?]|(?<!\\d)\\.)\\s+(?=(?:\\d{1,2}(?:\\.\\d+)*[.)]\\s*)?' + lead + '\\b)', 'gi'), '$1\n')
       .replace(new RegExp('\\s+(?=\\d{1,2}(?:\\.\\d+)*[.)]\\s*(?:' + lead + ')\\b)', 'gi'), '\n')
       .replace(/\s+(?=(?:question|q|saq|task|activity|exercise|assignment)\s*(?:no\.?\s*)?[\w.-]*\s*[:.)-])/gi, '\n')
-      .replace(/\s+(?=(?:self[-\s]?assessment questions?|review questions?|revision questions?|tutorial questions?|practice questions?|questions? for (?:review|discussion)|discussion questions?|chapter review questions?|end[-\s]?of[-\s]?unit questions?|review exercises?|practical exercises?|programming exercises?|exercises?|assignments?|homework|activities|tasks?|problems?|problem set|try it yourself|test your understanding|check your understanding|assessment questions?)\b)/gi, '\n')
+      .replace(/\s+(?=(?:self[-\s]?assessment questions?|review(?: and discussion)? questions?|revision questions?|study questions?|tutorial questions?|practice questions?|past questions?|previous examination questions?|exam(?:ination)? questions?|multiple[- ]choice questions?|quiz questions?|question bank|questions? for (?:review|discussion)|discussion questions?|chapter review questions?|end[-\s]?of[-\s]?unit questions?|review exercises?|revision exercises?|class exercises?|practical exercises?|programming exercises?|exercises?|assignments?|homework|activities|tasks?|problems?|problem set|try it yourself|test your understanding|check your understanding|assessment questions?)\b)/gi, '\n')
       .replace(new RegExp('((?:self[-\\s]?assessment questions?|review questions?|revision questions?|tutorial questions?|practice questions?|questions for discussion|discussion questions?|end[-\\s]?of[-\\s]?unit questions?|exercises?|assignments?|activities|tasks?|problems?|problem set|test your understanding|check your understanding|assessment questions?))\\s*(?=(?:\\d{1,2}[.)]\\s*)?' + lead + '\\b)', 'gi'), '$1\n');
     return text.split(/\n+/).map(line => line.trim()).filter(Boolean);
   }

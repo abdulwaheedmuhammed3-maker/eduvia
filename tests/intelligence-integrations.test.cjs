@@ -146,7 +146,7 @@ test('assessment practice endpoint generates new questions from course facts in 
                 prompt: 'Given a linked list containing duplicate values, write an algorithm to remove the duplicates.',
                 questionKind: 'programming',
                 answerGuidance: 'Traverse the list while tracking values already visited; unlink a node when its value has already appeared.',
-                evidenceId: 'F1',
+                evidence: [{ id: 'F1', quote: 'A linked list stores data in nodes connected by references.' }],
                 styleExampleId: 'S2',
                 stylePattern: 'scenario-or-application'
               },
@@ -154,7 +154,7 @@ test('assessment practice endpoint generates new questions from course facts in 
                 prompt: 'Differentiate between the time complexity of linear search and binary search.',
                 questionKind: 'task',
                 answerGuidance: 'Linear search is O(n), while binary search is O(log n) on sorted data.',
-                evidenceId: 'F2',
+                evidence: [{ id: 'F2', quote: 'Binary search repeatedly halves a sorted search interval.' }],
                 styleExampleId: 'S1',
                 stylePattern: 'comparison'
               }
@@ -198,6 +198,7 @@ test('assessment practice endpoint generates new questions from course facts in 
   assert.equal(body.questions[0].generatedInAssessmentStyle, true);
   assert.equal(body.questions[0].citation, 'Page 12');
   assert.equal(body.questions[1].citation, 'Page 18');
+  assert.equal(body.questions[0].verifiedEvidence[0].quote, 'A linked list stores data in nodes connected by references.');
   assert.match(body.note, /not official examination questions/i);
   assert.ok(captured.messages[0].content.includes('Do not assume a national curriculum'));
 });

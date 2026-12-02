@@ -459,7 +459,7 @@
       pattern.forEach(name=>patternCounts.set(name,(patternCounts.get(name)||0)+1));
       if(pattern.includes('multipart'))multipartCount++;
       const command=(clean.match(TASK_START_RE)||[])[0]?.toLowerCase();
-      if(command){commandCounts++;verbCounts.set(command,(verbCounts.get(command)||0)+1);}
+      if(command){commandCount++;verbCounts.set(command,(verbCounts.get(command)||0)+1);}
       const kind=item.questionKind||'question';
       kindCounts.set(kind,(kindCounts.get(kind)||0)+1);
       const primary=pattern[0]||'direct-question';

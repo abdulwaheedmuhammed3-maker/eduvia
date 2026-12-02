@@ -551,3 +551,22 @@ test('assessment style practice uses course facts sampled across all source mate
  assert.ok(sw.includes("const CACHE = 'eduvia-v115-assessment-style-practice'"));
  assert.ok(sw.includes('ai-tutor.js?v=ai-tutor-2&assessment-style=1'));
 });
+
+
+test('assessment-style practice discloses AI transfer, requests consent and prevents duplicate requests',()=>{
+ assert.ok(studio.includes('Assessment-style practice sends selected assessment examples and course excerpts to Eduvia'));
+ assert.ok(studio.includes('window.confirm('));
+ assert.ok(studio.includes('studioPracticeGenerating'));
+ assert.ok(studio.includes('if(studioPracticeGenerating)return;'));
+ assert.ok(studio.includes("button.setAttribute('aria-busy','true')"));
+ assert.ok(studio.includes("studioPracticeGenerating=false"));
+ assert.ok(studio.includes("generatedInAssessmentStyle:true"));
+});
+
+test('generated practice validates verbatim course evidence before returning a source citation',()=>{
+ assert.ok(intelligence.includes('const evidenceItems = Array.isArray(raw && raw.evidence)'));
+ assert.ok(intelligence.includes('normalizedFact.includes(normalizedQuote)'));
+ assert.ok(intelligence.includes('verifiedEvidence'));
+ assert.ok(intelligence.includes('const citations = [...new Set(verifiedEvidence.map(item => item.fact.citation).filter(Boolean))]'));
+ assert.ok(intelligence.includes('not official examination questions'));
+});

@@ -520,3 +520,31 @@ test('assessment pattern classifier distinguishes direct, comparison, applied an
   assert.ok(core.assessmentPattern({prompt:'Write an algorithm to insert a node into a linked list.'}).includes('algorithm-or-programming-task'));
   assert.ok(core.assessmentPattern({prompt:'Calculate the result of this expression.'}).includes('worked-problem'));
 });
+
+
+test('assessment style profile keeps multiple representative examples when a course repeats the same question opening',()=>{
+  const bank=[
+    {prompt:'What is an array and how is it declared?'},
+    {prompt:'What are the operations performed on an array?'},
+    {prompt:'What is the difference between a stack and a queue?'},
+    {prompt:'What happens when an element is removed from a full circular queue?'}
+  ];
+  const profile=core.buildAssessmentStyleProfile(bank);
+  assert.equal(profile.assessmentCount,4);
+  assert.ok(profile.examples.length>=2);
+  assert.ok(profile.examples.length<=4);
+});
+
+test('assessment source facts are selected across the whole document, not only from the first pages',()=>{
+  const facts=Array.from({length:100},(_,index)=>({
+    id:'F'+(index+1),
+    sentence:'Course concept '+(index+1)+' describes a distinct process or structure.',
+    location:'Page '+(index+1)
+  }));
+  const selected=core.selectDistributedSourceFacts(facts,10);
+  const pages=selected.map(item=>Number(item.location.replace('Page ','').trim()));
+  assert.equal(selected.length,10);
+  assert.ok(Math.min(...pages)<=2);
+  assert.ok(Math.max(...pages)>=90);
+  assert.ok(new Set(pages).size===10);
+});

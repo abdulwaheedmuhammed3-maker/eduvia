@@ -75,8 +75,8 @@
     while(start<source.length){
       let end=Math.min(source.length,start+limit);
       if(end<source.length){
-        const newline=source.lastIndexOf('\n',end);
-        const space=source.lastIndexOf(' ',end);
+        const newline=source.lastIndexOf('\n',end-1);
+        const space=source.lastIndexOf(' ',end-1);
         const boundary=Math.max(newline,space);
         if(boundary>start+limit*.6)end=boundary+1;
       }

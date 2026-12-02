@@ -133,10 +133,10 @@
     return output;
   }
 
-  const QUESTION_SECTION_RE = /^(?:self[-\s]?assessment questions?|tutor[-\s]?marked assessment questions?|tutor assessment questions?|tma questions?|review(?: and discussion)? questions?|revision questions?|study questions?|tutorial questions?|practice questions?|past questions?|previous examination questions?|exam(?:ination)? questions?|multiple[- ]choice questions?|quiz questions?|question bank|questions? for (?:review|discussion)|discussion questions?|chapter review questions?|end[-\s]?of[-\s]?unit questions?|review exercises?|revision exercises?|class exercises?|practical exercises?|programming exercises?|exercise(?:s)?|assignment(?:s)?|activities|tasks|problems?|problem set|homework|try it yourself|test your understanding|check your understanding|assessment questions?)(?:\b|[\s:().\d-])/i;
+  const QUESTION_SECTION_RE = /^(?:self[-\s]?assessment(?:\s+questions?)?|tutor[-\s]?marked assessment(?:\s+questions?)?|tutor[-\s]?marked assignment(?:\s+questions?)?|tma(?:\s+questions?)?|review(?: and discussion)? questions?|revision questions?|study questions?|tutorial questions?|practice questions?|past questions?|previous examination questions?|exam(?:ination)? questions?|multiple[- ]choice questions?|quiz questions?|question bank|questions? for (?:review|discussion)|discussion questions?|chapter review questions?|end[-\s]?of[-\s]?unit questions?|review exercises?|revision exercises?|class exercises?|practical exercises?|programming exercises?|exercise(?:s)?|assignment(?:s)?|homework|try it yourself|test your understanding|check your understanding|assessment questions?)(?:\b|[\s:().\d-])/i;
   const QUESTION_START_RE = /^(?:what|why|how|which|when|where|who|whom|whose)\b/i;
-  const TASK_START_RE = /^(?:define|explain|describe|discuss|list|state|mention|identify|differentiate|distinguish|compare|contrast|enumerate|expound|elucidate|highlight|illustrate|outline|give|write|draw|construct|design|calculate|solve|show|demonstrate|trace|develop|implement|evaluate|analyse|analyze|examine|justify|specify|name|suggest|indicate|find|prove|tabulate|complete|perform|prepare|classify|summarise|summarize|derive|compute|select|choose|arrange|convert|briefly|using|suppose|assume|consider|create|formulate|propose|investigate|measure|record|plot|sketch)\b/i;
-  const PROMPT_LEAD_SOURCE = '(?:what|why|how|which|when|where|who|whom|whose|define|explain|describe|discuss|list|state|mention|identify|differentiate|distinguish|compare|contrast|enumerate|expound|elucidate|highlight|illustrate|outline|give|write|draw|construct|design|calculate|solve|show|demonstrate|trace|develop|implement|evaluate|analyse|analyze|examine|justify|specify|name|suggest|indicate|find|prove|tabulate|complete|perform|prepare|classify|summarise|summarize|derive|compute|select|choose|arrange|convert|briefly|using|suppose|assume|consider|create|formulate|propose|investigate|measure|record|plot|sketch)';
+  const TASK_START_RE = /^(?:define|explain|describe|discuss|list|state|mention|identify|differentiate|distinguish|compare|contrast|enumerate|expound|elucidate|highlight|illustrate|outline|give|write|draw|construct|design|calculate|solve|show|demonstrate|trace|develop|implement|evaluate|analyse|analyze|examine|justify|specify|name|suggest|indicate|find|prove|tabulate|complete|perform|prepare|classify|summarise|summarize|derive|compute|select|choose|arrange|convert|briefly|using|suppose|assume|assuming|consider|create|formulate|propose|investigate|measure|record|plot|sketch|match|visit|work|sate|answer|carry out|execute|apply|use|calculate|solve|test|verify|check|remove|insert|add|delete|search|sort|evaluate|read|write out)\b/i;
+  const PROMPT_LEAD_SOURCE = '(?:what|why|how|which|when|where|who|whom|whose|define|explain|describe|discuss|list|state|mention|identify|differentiate|distinguish|compare|contrast|enumerate|expound|elucidate|highlight|illustrate|outline|give|write|draw|construct|design|calculate|solve|show|demonstrate|trace|develop|implement|evaluate|analyse|analyze|examine|justify|specify|name|suggest|indicate|find|prove|tabulate|complete|perform|prepare|classify|summarise|summarize|derive|compute|select|choose|arrange|convert|briefly|using|suppose|assume|assuming|consider|create|formulate|propose|investigate|measure|record|plot|sketch|match|visit|work|sate|answer|carry out|execute|apply|use|test|verify|check|remove|insert|add|delete|search|sort|read|write out)';
 
   function isDocumentFrontMatter(value) {
     const text = String(value || '').trim();
@@ -149,10 +149,11 @@
 
   function stripQuestionPrefix(value) {
     const text = String(value || '').trim();
-    const prefix = text.match(/^(?:\[(?:question|q|saq|task|activity|exercise|assignment)\s*[\w.-]*\]\s*|(?:question|q|saq|task|activity|exercise|assignment)\s*(?:no\.?\s*)?[\w.-]*\s*[:.)–—-]\s*|(?:\d{1,2}(?:\.\d+)*[.)]\s*))/i);
+    const prefix = text.match(/^(?:(?:[•▪●*-]\s+)|(?:\[(?:question|q|saq|task|activity|exercise|assignment)\s*[\w.-]*\]\s*)|(?:(?:question|q|saq|task|activity|exercise|assignment)\s*(?:no\.?\s*)?[\w.-]*\s*[:.)–—-]\s*)|(?:(?:\d{1,2}(?:\.\d+)*|[a-z]|[ivx]{1,4})[.)]\s*))/i);
     return {
       text: prefix ? text.slice(prefix[0].length).trim() : text,
       numbered: !!prefix,
+      bullet: !!prefix && /^[•▪●*-]/.test(prefix[0].trim()),
       label: prefix ? prefix[0].trim() : ''
     };
   }
@@ -162,6 +163,11 @@
     const prefixed=stripQuestionPrefix(text);
     if(prefixed.numbered&&(QUESTION_START_RE.test(prefixed.text)||TASK_START_RE.test(prefixed.text)))return false;
     return QUESTION_SECTION_RE.test(text);
+  }
+
+  function activityHeading(value) {
+    const match=String(value||'').trim().match(/^activity\s*(\d+)\s*[:.)–—-]\s*(.*)$/i);
+    return match ? {number:match[1], title:String(match[2]||'').trim()} : null;
   }
 
   function isLikelyOtherHeading(value) {
@@ -176,14 +182,14 @@
   function promptFragments(value) {
     let text = String(value || '').replace(/\r/g, '\n');
     text = text.replace(/(\[(?:PAGE|SLIDE|SECTION|SOURCE)\s*:?[^\]]+\])/gi, '\n$1\n');
-    const lead = PROMPT_LEAD_SOURCE;
     text = text
-      .replace(new RegExp('([!?]|(?<!\\d)\\.)\\s+(?=(?:\\d{1,2}(?:\\.\\d+)*[.)]\\s*)?' + lead + '\\b)', 'gi'), '$1\n')
-      .replace(new RegExp('\\s+(?=\\d{1,2}(?:\\.\\d+)*[.)]\\s*(?:' + lead + ')\\b)', 'gi'), '\n')
-      .replace(/\s+(?=(?:question|q|saq|task|activity|exercise|assignment)\s*(?:no\.?\s*)?[\w.-]*\s*[:.)-])/gi, '\n')
-      .replace(/\s+(?=\[(?:question|q|saq|task|activity|exercise|assignment)\s*[\w.-]*\])/gi, '\n')
-      .replace(/\s+(?=(?:self[-\s]?assessment questions?|tutor[-\s]?marked assessment questions?|tutor assessment questions?|tma questions?|review(?: and discussion)? questions?|revision questions?|study questions?|tutorial questions?|practice questions?|past questions?|previous examination questions?|exam(?:ination)? questions?|multiple[- ]choice questions?|quiz questions?|question bank|questions? for (?:review|discussion)|discussion questions?|chapter review questions?|end[-\s]?of[-\s]?unit questions?|review exercises?|revision exercises?|class exercises?|practical exercises?|programming exercises?|exercises?|assignments?|homework|activities|tasks?|problems?|problem set|try it yourself|test your understanding|check your understanding|assessment questions?)\b)/gi, '\n')
-      .replace(new RegExp('((?:self[-\\s]?assessment questions?|tutor[-\\s]?marked assessment questions?|tutor assessment questions?|tma questions?|review(?: and discussion)? questions?|revision questions?|study questions?|tutorial questions?|practice questions?|past questions?|previous examination questions?|exam(?:ination)? questions?|multiple[- ]choice questions?|quiz questions?|question bank|questions? for (?:review|discussion)|discussion questions?|chapter review questions?|end[-\\s]?of[-\\s]?unit questions?|review exercises?|revision exercises?|class exercises?|practical exercises?|programming exercises?|exercises?|assignments?|homework|activities|tasks?|problems?|problem set|try it yourself|test your understanding|check your understanding|assessment questions?))\\s*(?=(?:\\d{1,2}[.)]\\s*)?' + lead + '\\b)', 'gi'), '$1\n');
+      .replace(/\s+(?=Activity\s+\d+\s*[:.)–—-])/gi, '\n')
+      .replace(/\s+(?=[•▪●]\s*)/g, '\n')
+      .replace(/\s+(?=(?:Self[-\s]?Assessment(?:\s+Questions?)?|Tutor[-\s]?Marked Assessment(?:\s+Questions?)?|Tutor[-\s]?Marked Assignment(?:\s+Questions?)?|TMA(?:\s+Questions?)?|Review Questions?|Revision Questions?|Activity\s+\d+)\b)/gi, '\n')
+      .replace(new RegExp('([!?]|(?<!\\d)\\.)\\s+(?=(?:\\d{1,2}(?:\\.\\d+)*[.)]\\s*)?' + PROMPT_LEAD_SOURCE + '\\b)', 'gi'), '$1\n')
+      .replace(new RegExp('\\s+(?=\\d{1,2}(?:\\.\\d+)*[.)]\\s*(?:' + PROMPT_LEAD_SOURCE + ')\\b)', 'gi'), '\n')
+      .replace(new RegExp('\\s+(?=(?:question|q|saq|task|activity|exercise|assignment)\\s*(?:no\\.?\\s*)?[\\w.-]*\\s*[:.)–—-])', 'gi'), '\n')
+      .replace(/\s+(?=\[(?:question|q|saq|task|activity|exercise|assignment)\s*[\w.-]*\])/gi, '\n');
     return text.split(/\n+/).map(line => line.trim()).filter(Boolean);
   }
 
@@ -212,10 +218,10 @@
     return pool.slice(0, wanted);
   }
 
-  function extractDocumentQuestions(sources, limit = 100) {
+  function extractDocumentQuestions(sources, limit = 2000) {
     const output = [];
-    const seen = new Set();
-    const max = Math.max(1, Math.min(500, Math.floor(Number(limit) || 100)));
+    const seen = new Map();
+    const max = Math.max(1, Math.min(2000, Math.floor(Number(limit) || 2000)));
 
     (Array.isArray(sources) ? sources : []).forEach(source => {
       if (!source || typeof source !== 'object') return;
@@ -224,119 +230,183 @@
 
       let page = '', slide = '', section = '';
       let inQuestionSection = false;
+      let inActivity = false;
+      let activityTitle = '';
       let pending = null;
 
-      const flush = () => {
-        if (!pending) return;
-        const sourceItem = pending;
-        const question = sourceItem.text.replace(/\s+/g, ' ').trim()
+      const addQuestion = (sourceItem, questionText) => {
+        const question = String(questionText||'').replace(/\s+/g, ' ').trim()
           .replace(/^[\s"'“”‘’]+|[\s"'“”‘’]+$/g, '')
           .replace(/[ \t]+([,;:.!?])/g, '$1');
-        pending = null;
-        if (question.length < 8 || question.length > 420 || isDocumentFrontMatter(question)) return;
+        if (question.length < 8 || question.length > 1600 || isDocumentFrontMatter(question)) return;
+
         const clean = stripQuestionPrefix(question).text;
         if (!clean || isDocumentFrontMatter(clean)) return;
         const words = clean.match(/[A-Za-z0-9+#-]+/g) || [];
         if (words.length < 2) return;
 
-        const isQuestion = QUESTION_START_RE.test(clean) && (/\?/.test(question) || sourceItem.numbered || sourceItem.inQuestionSection);
-        const isTask = TASK_START_RE.test(clean);
-        if (!isQuestion && !isTask) return;
+        const isQuestion = QUESTION_START_RE.test(clean) &&
+          (/\?/.test(question) || sourceItem.numbered || sourceItem.inQuestionSection);
+        const isTask = TASK_START_RE.test(clean) &&
+          (sourceItem.numbered || sourceItem.inQuestionSection || sourceItem.inActivity || sourceItem.bullet || /\?$/.test(question));
+        const isActivityTask = !!sourceItem.inActivity && question.length >= 12;
+        if (!isQuestion && !isTask && !isActivityTask) return;
 
         const identity = normalize(clean);
-        if (!identity || seen.has(identity)) return;
-        seen.add(identity);
-
+        if (!identity) return;
         const locationParts = [];
-        if (page) locationParts.push('Page ' + page);
-        if (slide) locationParts.push('Slide ' + slide);
-        if (section) locationParts.push(section);
+        if (sourceItem.page) locationParts.push('Page ' + sourceItem.page);
+        if (sourceItem.slide) locationParts.push('Slide ' + sourceItem.slide);
+        if (sourceItem.section) locationParts.push(sourceItem.section);
         const location = locationParts.join(' · ') || String(source.location || 'Course material');
         const name = String(source.name || source.source || 'Course material');
-        output.push({
-          question: clean,
-          prompt: clean,
-          questionKind: isQuestion ? 'question' : 'task',
-          answer: '',
-          source: name,
+        const citation = [name, location].filter(Boolean).join(' · ');
+
+        if (seen.has(identity)) {
+          const existing=seen.get(identity);
+          if(!existing.occurrences.some(item=>item.location===location)){
+            existing.occurrences.push({page:sourceItem.page||null,slide:sourceItem.slide||null,section:sourceItem.section||'',location,citation});
+            existing.locations.push(location);
+            existing.citations.push(citation);
+            existing.location=existing.locations.join(' ; ');
+            existing.citation=existing.citations.join(' ; ');
+          }
+          return;
+        }
+
+        const item={
+          question:clean,
+          prompt:clean,
+          questionKind:isQuestion?'question':'task',
+          answer:'',
+          source:name,
           location,
-          citation: [name, location].filter(Boolean).join(' · '),
-          materialId: String(source.id || source.materialId || ''),
-          section,
-          page: page || null,
-          slide: slide || null,
-          fromDocument: true
-        });
+          citation,
+          locations:[location],
+          citations:[citation],
+          occurrences:[{page:sourceItem.page||null,slide:sourceItem.slide||null,section:sourceItem.section||'',location,citation}],
+          materialId:String(source.id||source.materialId||''),
+          section:sourceItem.section||'',
+          page:sourceItem.page||null,
+          slide:sourceItem.slide||null,
+          fromDocument:true
+        };
+        seen.set(identity,item);
+        output.push(item);
       };
 
-      const lines = promptFragments(fullText);
-      for (const rawLine of lines) {
-        const marker = rawLine.match(/^\[(PAGE|SLIDE|SECTION|SOURCE)\s*:?\s*([^\]]+)\]$/i);
-        if (marker) {
+      const flush = () => {
+        if (!pending) return;
+        const sourceItem=pending;
+        const question=sourceItem.text;
+        pending=null;
+        addQuestion(sourceItem,question);
+      };
+
+      const lines=promptFragments(fullText);
+      for(const rawLine of lines){
+        const marker=rawLine.match(/^\[(PAGE|SLIDE|SECTION|SOURCE)\s*:?\s*([^\]]+)\]$/i);
+        if(marker){
           flush();
-          const kind = marker[1].toLowerCase();
-          const value = marker[2].trim();
-          if (kind === 'page') page = value;
-          if (kind === 'slide') slide = value;
-          if (kind === 'section') {
-            section = value;
-            inQuestionSection = isQuestionSectionHeading(value);
+          const kind=marker[1].toLowerCase(),value=marker[2].trim();
+          if(kind==='page')page=value;
+          if(kind==='slide')slide=value;
+          if(kind==='section'){
+            section=value;
+            inQuestionSection=isQuestionSectionHeading(value);
+            inActivity=false;
+            activityTitle='';
           }
-          if (kind === 'source') {
-            // The material file name is already carried by the source object.
+          continue;
+        }
+
+        const activity=activityHeading(rawLine);
+        if(activity){
+          flush();
+          inActivity=true;
+          inQuestionSection=true;
+          activityTitle='Activity '+activity.number+(activity.title?': '+activity.title:'');
+          section=activityTitle;
+          if(activity.title){
+            pending={
+              text:activityTitle,
+              numbered:true,
+              inQuestionSection:true,
+              inActivity:true,
+              bullet:false,
+              page,slide,section
+            };
           }
           continue;
         }
 
-        if (isQuestionSectionHeading(rawLine)) {
+        if(isQuestionSectionHeading(rawLine)){
           flush();
-          inQuestionSection = true;
-          if (!section || isQuestionSectionHeading(section)) section = rawLine;
+          inQuestionSection=true;
+          inActivity=false;
+          activityTitle='';
+          if(!section||isQuestionSectionHeading(section))section=rawLine;
           continue;
         }
-        if (isLikelyOtherHeading(rawLine)) {
+
+        if(isLikelyOtherHeading(rawLine)){
           flush();
-          inQuestionSection = false;
-          section = rawLine;
+          inQuestionSection=false;
+          inActivity=false;
+          activityTitle='';
+          section=rawLine;
           continue;
         }
-        if (isDocumentFrontMatter(rawLine)) {
+
+        if(isDocumentFrontMatter(rawLine)){
           flush();
           continue;
         }
 
-        const stripped = stripQuestionPrefix(rawLine);
-        const candidate = stripped.text;
-        const questionLead = QUESTION_START_RE.test(candidate);
-        const taskLead = TASK_START_RE.test(candidate);
-        const isQuestion = questionLead && (/\?/.test(candidate) || stripped.numbered || inQuestionSection);
-        const isTask = taskLead && (stripped.numbered || inQuestionSection || /\?$/.test(candidate));
+        const stripped=stripQuestionPrefix(rawLine);
+        const candidate=stripped.text;
+        const questionLead=QUESTION_START_RE.test(candidate);
+        const taskLead=TASK_START_RE.test(candidate);
+        const explicitQuestion=questionLead&&(/\?/.test(candidate)||stripped.numbered||inQuestionSection);
+        const explicitTask=taskLead&&(stripped.numbered||inQuestionSection||inActivity||stripped.bullet||/\?$/.test(candidate));
 
-        if (isQuestion || isTask) {
+        if(explicitQuestion||explicitTask){
           flush();
-          pending = {
-            text: candidate,
-            numbered: stripped.numbered,
-            inQuestionSection
+          pending={
+            text:candidate,
+            numbered:stripped.numbered,
+            bullet:stripped.bullet,
+            inQuestionSection,
+            inActivity,
+            page,slide,section
           };
-          if (/[.!?]$/.test(candidate) || candidate.length >= 280) flush();
+          const requiresContinuation=/(?:following|below|listed|mentioned|each of the following|with the aid of a diagram)\s*[:?]?$/i.test(candidate);
+          if((/[.!?]$/.test(candidate)&&!requiresContinuation)||candidate.length>=1500)flush();
           continue;
         }
 
-        // Wrapped second lines belong to the preceding numbered prompt only when
-        // they look like a continuation. A new explanatory paragraph must not be
-        // appended as though it were part of the question.
-        if (pending && pending.text.length < 420 && /^[A-Za-z(]/.test(rawLine)) {
-          pending.text += ' ' + rawLine;
-          if (/[.!?]$/.test(rawLine)) flush();
-        } else {
-          flush();
+        if(inActivity&&stripped.bullet&&pending&&pending.text.length<1500){
+          pending.text+=' '+candidate;
+          continue;
         }
+
+        if(pending&&pending.text.length<1500){
+          const isSubpart=/^(?:[a-z]|[ivx]{1,4})[.)]\s*/i.test(rawLine);
+          const likelyContinuation=/^[A-Za-z(]/.test(rawLine);
+          const startsNewContext=isLikelyOtherHeading(rawLine)||isQuestionSectionHeading(rawLine)||activityHeading(rawLine);
+          if(!startsNewContext&&(isSubpart||likelyContinuation)){
+            pending.text+=' '+rawLine;
+            const requiresContinuation=/(?:following|below|listed|mentioned|each of the following|with the aid of a diagram)\s*[:?]?$/i.test(pending.text);
+            if(/[.!?]$/.test(rawLine)&&!requiresContinuation)flush();
+            continue;
+          }
+        }
+        flush();
       }
       flush();
     });
 
-    return output.slice(0, max);
+    return output.slice(0,max);
   }
 
   function containsPhrase(sentence, phrase) {

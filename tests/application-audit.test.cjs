@@ -54,7 +54,7 @@ test('practice sets are extracted from document questions and tasks instead of g
  assert.ok(studio.includes('extractDocumentQuestions?.(sources,2000)'));
  assert.ok(studio.includes("bankSummary+' · this set contains '+questions.length+' questions/tasks"));
  assert.ok(studio.includes("option value=\"source\">Original questions &amp; tasks from documents</option>"));
- assert.ok(studio.includes("No actual questions, self-assessments, exercises or tasks were found"));
+ assert.ok(studio.includes('No explicit questions or tasks were found in the linked course documents'));
  assert.ok(studio.includes('questionKind:item.questionKind'));
  assert.ok(studio.includes('fromDocument:true'));
  assert.ok(!studio.includes('Explain this idea from your course material in your own words:'));

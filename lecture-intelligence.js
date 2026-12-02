@@ -23,15 +23,68 @@
     return safe.replace(/\r\n?/g,'\n').replace(/\n/g,'<br>');
   }
   function cleanTranscript(value){
-    return String(value||'').replace(/\r/g,'').split('\n').filter(line=>{
+    const lines=String(value||'').replace(/\r/g,'').split('\n').map(line=>{
       const trimmed=line.trim();
-      if(!trimmed)return true;
-      if(/^WEBVTT(?:\s|$)/i.test(trimmed))return false;
-      if(/^\d{1,5}$/.test(trimmed))return false;
-      if(/^\d{2}:\d{2}(?::\d{2})?[.,]\d{3}\s+-->\s+\d{2}:\d{2}(?::\d{2})?[.,]\d{3}/.test(trimmed))return false;
-      if(/^(NOTE|STYLE|REGION)(?:\s|$)/.test(trimmed))return false;
-      return true;
-    }).join('\n').replace(/\n{3,}/g,'\n\n').trim();
+      if(!trimmed)return line;
+      if(/^WEBVTT(?:\s|$)/i.test(trimmed))return null;
+      if(/^\d{1,5}$/.test(trimmed))return null;
+      if(/^\d{2}:\d{2}(?::\d{2})?[.,]\d{3}\s+-->\s+\d{2}:\d{2}(?::\d{2})?[.,]\d{3}/.test(trimmed))return null;
+      if(/^(NOTE|STYLE|REGION)(?:\s|$)/.test(trimmed))return null;
+
+      // Remove repeated textbook running headers, page footers and decorative credits.
+      if(/^DATA STRUCTURE AND ALGORITHM(?:\s+\d+)?$/i.test(trimmed))return null;
+      if(/^(?:Basic Data Types and their Associated Operation|Composite Data Type and their Implementation|Abstract Data Types \(ADT\)|Graphs and Graph Algorithm)$/i.test(trimmed))return null;
+      if(/^Reading time\s*:/i.test(trimmed))return null;
+      if(/^(?:Photo by|Source)\s*:/i.test(trimmed))return null;
+      if(/^(?:Main Content|Introduction)$/i.test(trimmed))return null;
+
+      // Convert unit headings to section markers so they remain useful citations, not quiz statements.
+      const unit=trimmed.match(/^Unit\s+(\d+)\s*(?::\s*(.+))?$/i);
+      if(unit)return '[SECTION: Unit '+unit[1]+(unit[2]?' — '+unit[2]:'')+']';
+      return line;
+    }).filter(line=>line!==null);
+    return lines.join('\n').replace(/\n{3,}/g,'\n\n').trim();
+  }
+
+  function extractPdfTextItems(items){
+    const lines=[];
+    let current='',lineY=null;
+    const flush=()=>{
+      if(current.trim())lines.push(current.trim());
+      current='';lineY=null;
+    };
+    for(const item of Array.isArray(items)?items:[]){
+      const value=String(item?.str||'').replace(/\s+/g,' ').trim();
+      if(!value){if(item?.hasEOL)flush();continue}
+      const transform=Array.isArray(item?.transform)?item.transform:null;
+      const y=transform?Number(transform[5]):NaN;
+      if(current&&Number.isFinite(y)&&Number.isFinite(lineY)&&Math.abs(y-lineY)>2.5)flush();
+      current+=(current?' ':'')+value;
+      if(Number.isFinite(y)&&!Number.isFinite(lineY))lineY=y;
+      if(item?.hasEOL)flush();
+    }
+    flush();
+    return lines.join('\n');
+  }
+
+  function splitLectureText(value,maxChars=40000){
+    const source=String(value||'');
+    if(!source)return [];
+    const limit=Math.max(1000,Math.floor(Number(maxChars)||40000));
+    const chunks=[];
+    let start=0;
+    while(start<source.length){
+      let end=Math.min(source.length,start+limit);
+      if(end<source.length){
+        const newline=source.lastIndexOf('\n',end-1);
+        const space=source.lastIndexOf(' ',end-1);
+        const boundary=Math.max(newline,space);
+        if(boundary>start+limit*.6)end=boundary+1;
+      }
+      chunks.push(source.slice(start,end));
+      start=end;
+    }
+    return chunks;
   }
   function markersFromLine(line,current){
     const page=line.match(/^\s*\[PAGE\s*:?\s*([^\]]+)\]\s*$/i);
@@ -102,11 +155,26 @@
       return {...item,score:salience+lengthBonus+sectionBonus};
     }).sort((a,b)=>b.score-a.score||a.position-b.position);
     const chosen=[];
-    const max=Math.max(1,Math.min(8,Math.floor(Number(limit)||6)));
+    const max=Math.max(1,Math.min(40,Math.floor(Number(limit)||6)));
+
+    // Divide the transcript into chronological bands before ranking. This prevents
+    // repeated front-matter terms from monopolising every key point in a long PDF.
+    const buckets=Array.from({length:Math.min(max,candidates.length)},()=>[]);
     for(const candidate of candidates){
-      if(chosen.some(item=>sentenceSimilarity(item,candidate)>.72))continue;
-      chosen.push(candidate);
-      if(chosen.length>=max)break;
+      const bucketIndex=Math.min(buckets.length-1,Math.floor(candidate.position/Math.max(1,sentences.length)*buckets.length));
+      buckets[bucketIndex].push(candidate);
+    }
+    for(const bucket of buckets){
+      bucket.sort((a,b)=>b.score-a.score||a.position-b.position);
+      const candidate=bucket.find(item=>!chosen.some(existing=>sentenceSimilarity(existing,item)>.72));
+      if(candidate)chosen.push(candidate);
+    }
+    if(chosen.length<max){
+      for(const candidate of candidates){
+        if(chosen.some(item=>item.position===candidate.position||sentenceSimilarity(item,candidate)>.72))continue;
+        chosen.push(candidate);
+        if(chosen.length>=max)break;
+      }
     }
     chosen.sort((a,b)=>a.position-b.position);
     const topics=[...frequencies.entries()].filter(([,count])=>count>=2).sort((a,b)=>b[1]-a[1]).slice(0,8).map(([term])=>term);
@@ -129,7 +197,7 @@
     return url.href;
   }
 
-  root.eduLectureIntelligenceCore={cleanTranscript,sentencesFromTranscript,summarizeLecture,validateGoogleSource,locationLabel};
+  root.eduLectureIntelligenceCore={cleanTranscript,extractPdfTextItems,splitLectureText,sentencesFromTranscript,summarizeLecture,validateGoogleSource,locationLabel};
 
   if(typeof document==='undefined')return;
 
@@ -195,10 +263,10 @@
           const cleaned=cleanTranscript(extracted);
           if(!cleaned)throw new Error('No readable text was found in '+file.name+'. Try a clearer image or a transcript export.');
           texts.push('[SOURCE: '+file.name.replace(/[\r\n\]]/g,' ').slice(0,180)+']\n'+cleaned);
-          attachments.push({name:file.name,type:file.type||file.name.split('.').pop().toLowerCase(),size:Number(file.size)||0,characters:cleaned.length});
+          attachments.push({name:file.name,type:file.type||file.name.split('.').pop().toLowerCase(),size:Number(file.size)||0,characters:cleaned.length,pages:(cleaned.match(/^\[PAGE\s*:?[^\]]+\]\s*$/gim)||[]).length});
         }
         const text=texts.join('\n\n');
-        const result=summarizeLecture(text,6);
+        const result=summarizeLecture(text,30);
         if(!result.keyPoints.length)throw new Error('Eduvia could read the files but did not find enough complete statements to select reliable key points. Try a fuller transcript or clearer slide images.');
         if(progress)progress.textContent='Saving lecture notes on this device…';
         const record={
@@ -240,36 +308,96 @@
   function openLecture(record){
     const points=(record.keyPoints||[]).map((point,index)=>'<article class="lecture-key-point"><span>'+String(index+1)+'</span><div><p>'+escapeHtml(point.text)+'</p><small>'+escapeHtml(point.location||'Lecture transcript')+'</small></div></article>').join('');
     const topics=(record.topics||[]).map(topic=>'<span class="lecture-topic">'+escapeHtml(topic)+'</span>').join('');
-    const sources=(record.attachments||[]).map(file=>'<li>'+escapeHtml(file.name)+' · '+Number(file.characters||0).toLocaleString()+' characters extracted</li>').join('');
+    const sources=(record.attachments||[]).map(file=>'<li>'+escapeHtml(file.name)+' · '+Number(file.characters||0).toLocaleString()+' characters extracted'+(Number(file.pages)>0?' · '+Number(file.pages).toLocaleString()+' pages read':'')+'</li>').join('');
     const text=String(record.text||'');
     const preview=text.length>50000?text.slice(0,50000)+'\n\n[Preview shortened. Download the notes to read the complete extracted text.]':text;
     const aiSection=record.aiSummary?'<section class="lecture-ai-summary-card"><div class="eyebrow">AI-GENERATED LECTURE NOTES</div><div class="lecture-ai-summary-text">'+formatAiSummary(record.aiSummary)+'</div><small>Generated from your uploaded lecture text. Verify technical details against the original source.</small></section>':'<div class="lecture-ai-summary-empty">Generate a structured AI summary, definitions, detailed notes and revision questions from this lecture.</div>';
     const aiButton='<button type="button" class="secondary-btn" data-lecture-action="ai-summary" data-id="'+escapeHtml(record.id)+'">'+(record.aiSummary?'Regenerate AI summary':'Generate AI summary')+'</button>';
-    const body='<div class="lecture-summary-head"><span class="course-code">'+escapeHtml(formatDate(record.lectureDate))+'</span><p>Major statements selected from '+Number(record.sentenceCount||0)+' readable sentences across '+(record.attachments||[]).length+' source files.</p></div><div class="lecture-ai-summary-actions">'+aiButton+'</div>'+aiSection+'<div class="lecture-key-points">'+points+'</div>'+(topics?'<div class="lecture-topic-list">'+topics+'</div>':'')+'<div class="lecture-import-explainer"><strong>About these notes</strong><p>The original key points are selected from your transcript or OCR text. The AI summary is generated separately and may rephrase or organise the lecture. Check equations, diagrams, technical details and any uncertain transcription against the original.</p></div><h3 class="lecture-subheading">Source files</h3><ul class="lecture-source-files">'+sources+'</ul>'+ (record.sourceUrl?'<p>'+sourceLinkMarkup(record.sourceUrl)+'</p>':'')+'<details class="lecture-transcript"><summary>Show extracted transcript and image text</summary><pre>'+escapeHtml(preview)+'</pre></details>'
+    const body='<div class="lecture-summary-head"><span class="course-code">'+escapeHtml(formatDate(record.lectureDate))+'</span><p>'+Number((record.keyPoints||[]).length)+' study highlights selected from '+Number(record.sentenceCount||0)+' readable sentences across '+(record.attachments||[]).length+' source files.</p></div><div class="lecture-ai-summary-actions">'+aiButton+'</div><p id="lectureAiProgress" class="lecture-import-progress" role="status" aria-live="polite"></p>'+aiSection+'<div class="lecture-key-points">'+points+'</div>'+(topics?'<div class="lecture-topic-list">'+topics+'</div>':'')+'<div class="lecture-import-explainer"><strong>About these notes</strong><p>The original key points are selected from your transcript or OCR text. The AI summary is generated separately and may rephrase or organise the lecture. Check equations, diagrams, technical details and any uncertain transcription against the original.</p></div><h3 class="lecture-subheading">Source files</h3><ul class="lecture-source-files">'+sources+'</ul>'+ (record.sourceUrl?'<p>'+sourceLinkMarkup(record.sourceUrl)+'</p>':'')+'<details class="lecture-transcript"><summary>Show extracted transcript and image text</summary><pre>'+escapeHtml(preview)+'</pre></details>'
     openModal('Lecture notes',String(record.name||'Recorded lecture'),body,'Download notes',()=>{downloadNotes(record);root.closeModal?.()});
   }
 
   async function generateAiSummary(id){
+    const buttons=[...document.querySelectorAll('[data-lecture-action="ai-summary"]')].filter(button=>button.dataset.id===String(id));
+    buttons.forEach(button=>button.disabled=true);
+    const progress=document.getElementById('lectureAiProgress');
+    const setProgress=message=>{if(progress)progress.textContent=message};
     try{
       const record=await root.eduLectureMaterials?.read(id);
       if(!record){toast('This lecture is not available in this device storage.');return}
       if(!root.eduIntelligenceClient?.summarizeLecture){toast('The AI service is not connected yet. Check the Eduvia intelligence service setup.');return}
-      if(String(record.text||'').length>50000){toast('This lecture is too long for one AI summary request. Split the transcript into smaller parts first.');return}
-      toast('Generating an AI summary from this lecture…');
-      const result=await root.eduIntelligenceClient.summarizeLecture({
-        title:record.name||'Recorded lecture',
-        course:'',
-        sourceText:String(record.text||'')
-      });
-      record.aiSummary=result.summary;
-      record.aiSummaryModel=result.model||'';
+      const sourceText=String(record.text||'').trim();
+      if(sourceText.length<80){toast('There is not enough readable lecture text to summarise.');return}
+      const core=root.eduLectureIntelligenceCore;
+      if(typeof core?.splitLectureText!=='function')throw new Error('The long-document note processor is not ready. Refresh Eduvia and try again.');
+      const sourceChunks=core.splitLectureText(sourceText,40000);
+      if(!sourceChunks.length)throw new Error('No readable source text was found.');
+      if(sourceChunks.length>24)throw new Error('This document is exceptionally large. Split it into smaller course sections so the full material can be summarised without exceeding the daily AI allowance.');
+
+      const course=Array.isArray(root.data?.courses)
+        ?(root.data.courses.find(item=>String(item.id)===String(record.courseId))?.name||'')
+        :'';
+      const requestSummary=async(text,stage,part,total)=>{
+        return await root.eduIntelligenceClient.summarizeLecture({
+          title:String(record.name||'Recorded lecture').slice(0,110)+' — '+stage+' '+part+'/'+total,
+          course,
+          sourceText:text
+        });
+      };
+
+      const summaries=[];
+      toast(sourceChunks.length>1?'Preparing comprehensive notes from the full document…':'Generating comprehensive lecture notes…');
+      for(let index=0;index<sourceChunks.length;index++){
+        setProgress('Analysing source section '+(index+1)+' of '+sourceChunks.length+'…');
+        const result=await requestSummary(sourceChunks[index],'source section',index+1,sourceChunks.length);
+        summaries.push({text:result.summary,model:result.model||''});
+      }
+
+      // Reconcile partial notes in bounded batches, then create one coherent course note.
+      let combined=summaries.map((item,index)=>
+        '[SOURCE SECTION '+(index+1)+' OF '+summaries.length+']\n'+item.text
+      ).join('\n\n');
+      let consolidationRound=0;
+      while(combined.length>42000){
+        consolidationRound++;
+        if(consolidationRound>3)throw new Error('Eduvia could not safely consolidate all sections. Try splitting the document into smaller course units.');
+        const groups=core.splitLectureText(combined,40000);
+        const consolidated=[];
+        for(let index=0;index<groups.length;index++){
+          setProgress('Combining detailed notes · consolidation '+consolidationRound+', group '+(index+1)+' of '+groups.length+'…');
+          const result=await requestSummary(groups[index],'consolidation '+consolidationRound,index+1,groups.length);
+          consolidated.push({text:result.summary,model:result.model||''});
+        }
+        combined=consolidated.map((item,index)=>
+          '[CONSOLIDATED SECTION '+(index+1)+' OF '+consolidated.length+']\n'+item.text
+        ).join('\n\n');
+      }
+
+      let finalResult;
+      if(sourceChunks.length===1){
+        finalResult=summaries[0];
+      }else{
+        setProgress('Writing one organised set of notes from all '+sourceChunks.length+' source sections…');
+        finalResult=await requestSummary(
+          'The following are source-grounded interim notes generated from consecutive sections of the same lecture document. Combine them into one coherent, comprehensive set of notes. Preserve important concepts, definitions, distinctions, procedures, algorithms, code examples and page references. Remove repetition, but do not discard distinct topics merely to make the answer short.\n\n'+combined,
+          'final complete notes',1,1
+        );
+      }
+
+      record.aiSummary=finalResult.summary;
+      record.aiSummaryModel=finalResult.model||[...new Set(summaries.map(item=>item.model).filter(Boolean))].join(', ');
       record.aiSummaryCreatedAt=Date.now();
+      record.aiSummaryParts=sourceChunks.length;
       record.aiSummaryError='';
       await root.eduLectureMaterials.save(record);
+      setProgress('');
       openLecture(record);
-      toast('AI lecture summary saved.');
+      toast('Comprehensive lecture notes saved from the full document.');
     }catch(error){
-      toast(error?.message||'Could not generate an AI summary.');
+      setProgress(error?.message||'Could not complete the full lecture summary.');
+      toast(error?.message||'Could not generate comprehensive lecture notes.');
+    }finally{
+      buttons.forEach(button=>{if(button.isConnected)button.disabled=false});
     }
   }
 

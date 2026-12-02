@@ -72,6 +72,53 @@ test('recorded lecture notes expose AI summaries through the configured intellig
   const source = fs.readFileSync(require.resolve('../lecture-intelligence.js'), 'utf8');
   assert.ok(source.includes('data-lecture-action="ai-summary"'));
   assert.ok(source.includes('root.eduIntelligenceClient?.summarizeLecture'));
-  assert.ok(source.includes('record.aiSummary=result.summary'));
+  assert.ok(source.includes('record.aiSummary=finalResult.summary'));
   assert.ok(source.includes('Review this AI-generated summary against the original lecture material.'));
+});
+
+
+test('PDF text items are separated into reading lines using their baseline positions',()=>{
+  const extracted=core.extractPdfTextItems([
+    {str:'DATA STRUCTURE AND ALGORITHM 97',transform:[1,0,0,10,20,780],hasEOL:true},
+    {str:'Unit 3: Queue',transform:[1,0,0,10,20,750],hasEOL:true},
+    {str:'A queue stores elements in',transform:[1,0,0,10,20,720]},
+    {str:'first-in-first-out order.',transform:[1,0,0,10,20,720],hasEOL:true}
+  ]);
+  assert.equal(extracted,'DATA STRUCTURE AND ALGORITHM 97\nUnit 3: Queue\nA queue stores elements in first-in-first-out order.');
+});
+
+test('text cleanup removes repeated PDF headers and reading-time labels but retains unit structure',()=>{
+  const cleaned=core.cleanTranscript([
+    'DATA STRUCTURE AND ALGORITHM 97',
+    'Abstract Data Types (ADT)',
+    'Unit 3: Queue',
+    'Reading time: 1 Min',
+    'Main Content',
+    'A queue stores elements in first-in-first-out order.'
+  ].join('\n'));
+  assert.doesNotMatch(cleaned,/DATA STRUCTURE AND ALGORITHM|Abstract Data Types|Reading time|Main Content/);
+  assert.match(cleaned,/\[SECTION: Unit 3 — Queue\]/);
+  assert.match(cleaned,/A queue stores elements/);
+});
+
+test('long lecture text is split below the request limit without losing any characters',()=>{
+  const source=Array.from({length:80},(_,index)=>'[PAGE '+(index+1)+']\n'+('Topic '+index+' explains the important operation and its implementation. ').repeat(4)).join('\n\n');
+  const chunks=core.splitLectureText(source,1000);
+  assert.ok(chunks.length>1);
+  assert.ok(chunks.every(chunk=>chunk.length<=1000));
+  assert.equal(chunks.join(''),source);
+});
+
+test('long-document key points are spread across the full transcript instead of only its highest-scoring opening',()=>{
+  const terms=['antelope','bracket','copper','dolphin','emerald','forest','galaxy','harbour','island','jasmine','kernel','lantern','mountain','nectar','orbit','pyramid','quartz','rocket','saffron','tunnel','utopia','velvet','willow','xenon','yellow','zephyr','anchor','bamboo','canyon','diamond'];
+  const source=terms.map((term,index)=>{
+    const n=index+1;
+    return '[PAGE '+n+']\n'+term+'label'+n+' maps '+term+'object'+n+' into '+term+'record'+n+' while '+term+'operation'+n+' preserves unique values for retrieval.';
+  }).join('\n\n');
+  const result=core.summarizeLecture(source,24);
+  assert.equal(result.keyPoints.length,24);
+  const pages=result.keyPoints.map(point=>Number(point.page));
+  assert.ok(Math.min(...pages)<=5);
+  assert.ok(Math.max(...pages)>=26);
+  assert.ok(new Set(pages).size>=20);
 });

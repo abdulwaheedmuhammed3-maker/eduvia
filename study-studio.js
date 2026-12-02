@@ -270,13 +270,20 @@ async function extractDocument(file,kind=''){
     const pdfjs=await import('https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/build/pdf.mjs');
     pdfjs.GlobalWorkerOptions.workerSrc='https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/build/pdf.worker.mjs';
     const doc=await pdfjs.getDocument({data:new Uint8Array(await file.arrayBuffer())}).promise;
+    if(doc.numPages>1000)throw new Error('This PDF has more than 1,000 pages. Split it into smaller sections so Eduvia can process every page reliably.');
     const pages=new Array(doc.numPages).fill(''),missingPages=[];
-    for(let pageNum=1;pageNum<=Math.min(doc.numPages,250);pageNum++){
+    for(let pageNum=1;pageNum<=doc.numPages;pageNum++){
+      if(pageNum===1||pageNum%10===0||pageNum===doc.numPages){
+        studioNotice='Reading PDF page '+pageNum+' of '+doc.numPages+'…';render();
+      }
       const page=await doc.getPage(pageNum),content=await page.getTextContent();
-      const pageText=content.items.map(x=>x.str).join(' ').trim();
-      if(pageText)pages[pageNum-1]=(kind==='material'?'\n\n[PAGE '+pageNum+']\n':'')+pageText;
+      const pageText=window.eduLectureIntelligenceCore?.extractPdfTextItems
+        ?window.eduLectureIntelligenceCore.extractPdfTextItems(content.items)
+        :content.items.map(x=>x.str).join(' ').trim();
+      if(pageText.trim())pages[pageNum-1]=(kind==='material'?'\n\n[PAGE '+pageNum+']\n':'')+pageText;
       else missingPages.push(pageNum);
     }
+    studioNotice='';
     if(missingPages.length>20)throw new Error('This PDF has more than 20 scanned pages without embedded text. Split it into smaller sections and upload those.');
     if(missingPages.length){
       const worker=await createOcrWorker();

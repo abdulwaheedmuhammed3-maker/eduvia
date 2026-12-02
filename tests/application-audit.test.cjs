@@ -6,6 +6,7 @@ const read=path=>fs.readFileSync(path,'utf8');
 const feature=read('feature-hub.js');
 const studio=read('study-studio.js');
 const quizCore=read('study-quiz-core.js');
+const lecture=read('lecture-intelligence.js');
 const expansions=read('learning-expansions.js');
 const appStyles=read('styles.css');
 const experienceStyles=read('experience.css');
@@ -106,7 +107,7 @@ test('changed assets are versioned identically in HTML and the new offline cache
  assert.ok(html.includes('ai-tutor.css?v=ai-tutor-1'));
  assert.ok(sw.includes('./ai-tutor.js?v=ai-tutor-1'));
  assert.ok(sw.includes('./ai-tutor.css?v=ai-tutor-1'));
- assert.ok(workerCacheVersion(sw)==='eduvia-v110-quality-objective-questions');
+ assert.ok(workerCacheVersion(sw)==='eduvia-v111-comprehensive-lecture-notes');
 });
 function workerCacheVersion(source){return source.match(/const CACHE = '([^']+)'/)?.[1]||''}
 
@@ -437,4 +438,17 @@ test('imported record identifiers are escaped before entering HTML attributes',(
 test('persisted course colours are constrained to the built-in palette before rendering',()=>{
  const app=read('app.js');
  assert.ok(app.includes('let chosen=COLORS.includes(course?.color)?course.color:COLORS[0]'));
+});
+
+
+test('lecture imports process every PDF page and create comprehensive long-document notes',()=>{
+ assert.ok(studio.includes('for(let pageNum=1;pageNum<=doc.numPages;pageNum++)'));
+ assert.ok(!studio.includes('Math.min(doc.numPages,250)'));
+ assert.ok(studio.includes('extractPdfTextItems(content.items)'));
+ assert.ok(studio.includes('doc.numPages>1000'));
+ assert.ok(lecture.includes('summarizeLecture(text,30)'));
+ assert.ok(lecture.includes('splitLectureText(sourceText,40000)'));
+ assert.ok(lecture.includes('final complete notes'));
+ assert.ok(lecture.includes('lectureAiProgress'));
+ assert.ok(lecture.includes('extractPdfTextItems,splitLectureText'));
 });

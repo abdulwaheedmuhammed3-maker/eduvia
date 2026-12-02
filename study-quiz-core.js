@@ -133,6 +133,179 @@
     return output;
   }
 
+  const QUESTION_SECTION_RE = /^(?:self[-\s]?assessment questions?|review questions?|revision questions?|tutorial questions?|practice questions?|questions for discussion|discussion questions?|end[-\s]?of[-\s]?unit questions?|exercise(?:s)?|assignment(?:s)?|activities|tasks|problems?|problem set|test your understanding|check your understanding|assessment questions?)(?:\b|[\s:()[\]0-9.-])/i;
+  const QUESTION_START_RE = /^(?:what|why|how|which|when|where|who|whom|whose)\b/i;
+  const TASK_START_RE = /^(?:define|explain|describe|discuss|list|state|mention|identify|differentiate|distinguish|compare|contrast|enumerate|illustrate|outline|give|write|draw|construct|design|calculate|solve|show|demonstrate|trace|develop|implement|evaluate|analyse|analyze|examine|justify|specify|name|suggest|indicate|find|prove|tabulate|complete|perform|prepare|classify|summarise|summarize|derive|compute|select|choose|arrange|convert|briefly|using|suppose|assume|consider|create|formulate|propose|investigate|measure|record|plot|sketch)\b/i;
+  const PROMPT_LEAD_SOURCE = '(?:what|why|how|which|when|where|who|whom|whose|define|explain|describe|discuss|list|state|mention|identify|differentiate|distinguish|compare|contrast|enumerate|illustrate|outline|give|write|draw|construct|design|calculate|solve|show|demonstrate|trace|develop|implement|evaluate|analyse|analyze|examine|justify|specify|name|suggest|indicate|find|prove|tabulate|complete|perform|prepare|classify|summarise|summarize|derive|compute|select|choose|arrange|convert|briefly|using|suppose|assume|consider|create|formulate|propose|investigate|measure|record|plot|sketch)';
+
+  function isDocumentFrontMatter(value) {
+    const text = String(value || '').trim();
+    if (!text) return true;
+    if (ADMIN_PATTERNS.some(pattern => pattern.test(text))) return true;
+    if (/^(?:DATA STRUCTURE AND ALGORITHM|COURSE MATERIAL|LECTURE NOTES?|STUDY MATERIAL)(?:\s|$)/i.test(text)) return true;
+    if (/\b(?:published by|first printed|reprint\s*:|email\s*:|website\s*:|available in open access|creative commons|attribution-sharealike|centre for open and distance learning|university of ilorin)\b/i.test(text)) return true;
+    return false;
+  }
+
+  function stripQuestionPrefix(value) {
+    const text = String(value || '').trim();
+    const prefix = text.match(/^(?:(?:question|q|saq|task|activity|exercise|assignment)\s*(?:no\.?\s*)?[\w.-]*\s*[:.)-]\s*|(?:\d{1,2}(?:\.\d+)*[.)]\s*))/i);
+    return {
+      text: prefix ? text.slice(prefix[0].length).trim() : text,
+      numbered: !!prefix,
+      label: prefix ? prefix[0].trim() : ''
+    };
+  }
+
+  function isQuestionSectionHeading(value) {
+    return QUESTION_SECTION_RE.test(String(value || '').replace(/^\s*(?:unit\s+\d+\s*[:.-]\s*)?/i, '').trim());
+  }
+
+  function isLikelyOtherHeading(value) {
+    const text = String(value || '').trim();
+    if (!text || text.length > 100 || /[.!?]$/.test(text)) return false;
+    if (/^(?:unit|module|chapter|topic|lecture)\s+\d+/i.test(text)) return true;
+    const letters = text.replace(/[^A-Za-z]/g, '');
+    return letters.length >= 8 && letters === letters.toLocaleUpperCase();
+  }
+
+  function promptFragments(value) {
+    let text = String(value || '').replace(/\r/g, '\n');
+    text = text.replace(/(\[(?:PAGE|SLIDE|SECTION|SOURCE)\s*:?[^\]]+\])/gi, '\n$1\n');
+    const lead = PROMPT_LEAD_SOURCE;
+    text = text
+      .replace(new RegExp('([.!?])\\s+(?=(?:\\d{1,2}(?:\\.\\d+)*[.)]\\s*)?' + lead + '\\b)', 'gi'), '$1\n')
+      .replace(new RegExp('\\s+(?=\\d{1,2}(?:\\.\\d+)*[.)]\\s*(?:' + lead + ')\\b)', 'gi'), '\n')
+      .replace(/\s+(?=(?:question|q|saq|task|activity|exercise|assignment)\s*(?:no\.?\s*)?[\w.-]*\s*[:.)-])/gi, '\n')
+      .replace(/\s+(?=(?:self[-\s]?assessment questions?|review questions?|revision questions?|tutorial questions?|practice questions?|questions for discussion|discussion questions?|end[-\s]?of[-\s]?unit questions?|exercises?|assignments?|activities|tasks?|problems?|problem set|test your understanding|check your understanding|assessment questions?)\b)/gi, '\n');
+    return text.split(/\n+/).map(line => line.trim()).filter(Boolean);
+  }
+
+  function extractDocumentQuestions(sources, limit = 100) {
+    const output = [];
+    const seen = new Set();
+    const max = Math.max(1, Math.min(500, Math.floor(Number(limit) || 100)));
+
+    (Array.isArray(sources) ? sources : []).forEach(source => {
+      if (!source || typeof source !== 'object') return;
+      const fullText = String(source.text || '');
+      if (!fullText.trim()) return;
+
+      let page = '', slide = '', section = '';
+      let inQuestionSection = false;
+      let pending = null;
+
+      const flush = () => {
+        if (!pending) return;
+        const question = pending.text.replace(/\s+/g, ' ').trim()
+          .replace(/^[\s"'“”‘’]+|[\s"'“”‘’]+$/g, '')
+          .replace(/[ \t]+([,;:.!?])/g, '$1');
+        pending = null;
+        if (question.length < 20 || question.length > 320 || isDocumentFrontMatter(question)) return;
+        const clean = stripQuestionPrefix(question).text;
+        if (!clean || isDocumentFrontMatter(clean)) return;
+        const words = clean.match(/[A-Za-z0-9+#-]+/g) || [];
+        if (words.length < 5) return;
+
+        const isQuestion = QUESTION_START_RE.test(clean) && /\?/.test(clean);
+        const isTask = TASK_START_RE.test(clean);
+        if (!isQuestion && !isTask) return;
+
+        const identity = normalize(clean);
+        if (!identity || seen.has(identity)) return;
+        seen.add(identity);
+
+        const locationParts = [];
+        if (page) locationParts.push('Page ' + page);
+        if (slide) locationParts.push('Slide ' + slide);
+        if (section) locationParts.push(section);
+        const location = locationParts.join(' · ') || String(source.location || 'Course material');
+        const name = String(source.name || source.source || 'Course material');
+        output.push({
+          question: clean,
+          prompt: clean,
+          questionKind: isQuestion ? 'question' : 'task',
+          answer: '',
+          source: name,
+          location,
+          citation: [name, location].filter(Boolean).join(' · '),
+          materialId: String(source.id || source.materialId || ''),
+          section,
+          page: page || null,
+          slide: slide || null,
+          fromDocument: true
+        });
+      };
+
+      const lines = promptFragments(fullText);
+      for (const rawLine of lines) {
+        const marker = rawLine.match(/^\[(PAGE|SLIDE|SECTION|SOURCE)\s*:?\s*([^\]]+)\]$/i);
+        if (marker) {
+          flush();
+          const kind = marker[1].toLowerCase();
+          const value = marker[2].trim();
+          if (kind === 'page') page = value;
+          if (kind === 'slide') slide = value;
+          if (kind === 'section') {
+            section = value;
+            inQuestionSection = isQuestionSectionHeading(value);
+          }
+          if (kind === 'source') {
+            // The material file name is already carried by the source object.
+          }
+          continue;
+        }
+
+        if (isQuestionSectionHeading(rawLine)) {
+          flush();
+          inQuestionSection = true;
+          section = rawLine;
+          continue;
+        }
+        if (isLikelyOtherHeading(rawLine)) {
+          flush();
+          inQuestionSection = false;
+          section = rawLine;
+          continue;
+        }
+        if (isDocumentFrontMatter(rawLine)) {
+          flush();
+          continue;
+        }
+
+        const stripped = stripQuestionPrefix(rawLine);
+        const candidate = stripped.text;
+        const questionLead = QUESTION_START_RE.test(candidate);
+        const taskLead = TASK_START_RE.test(candidate);
+        const isQuestion = questionLead && /\?/.test(candidate);
+        const isTask = taskLead && (stripped.numbered || inQuestionSection || /\?$/.test(candidate));
+
+        if (isQuestion || isTask) {
+          flush();
+          pending = {
+            text: candidate,
+            numbered: stripped.numbered
+          };
+          if (/[.!?]$/.test(candidate) || candidate.length >= 280) flush();
+          continue;
+        }
+
+        // Wrapped second lines belong to the preceding numbered prompt only when
+        // they look like a continuation. A new explanatory paragraph must not be
+        // appended as though it were part of the question.
+        if (pending && pending.text.length < 280 && /^[a-z(]/.test(rawLine)) {
+          pending.text += ' ' + rawLine;
+          if (/[.!?]$/.test(rawLine)) flush();
+        } else {
+          flush();
+        }
+      }
+      flush();
+    });
+
+    return output.slice(0, max);
+  }
+
   function containsPhrase(sentence, phrase) {
     const text = ' ' + normalize(sentence) + ' ';
     const term = ' ' + normalize(phrase) + ' ';
@@ -302,5 +475,5 @@
     return questions;
   }
 
-  return { buildObjectiveQuestions, isObjectiveQuestion, sourcePassages, normalize };
+  return { buildObjectiveQuestions, isObjectiveQuestion, extractDocumentQuestions, sourcePassages, normalize };
 });

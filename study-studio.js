@@ -11,6 +11,7 @@ function studioCountrySelect(selected=''){
 let studioLesson = null;
 let studioPractice = [];
 let studioPracticeAttempt = null;
+let studioPracticeGenerating = false;
 let studioNotice = '';
 let pendingStudioImport = null;
 
@@ -118,7 +119,7 @@ function renderPractice(){
   const check=objectiveCount&&!studioPracticeAttempt?'<div class="practice-submit-row"><p>Select one option for every question, then check your answers.</p><button class="primary-btn" data-action="check-practice">Check my answers</button></div>':'';
   const results=questions.length?'<section class="panel practice-results"><div class="panel-head"><div><h3>'+safe(studioPractice.title||'Your practice set')+'</h3><p>'+safe(studioPractice.source||'Generated from your study materials')+' · '+questions.length+' questions</p></div><button class="panel-link" data-action="generate-practice">Make another set ↻</button></div>'+score+'<div class="question-list">'+cards+'</div>'+check+'</section>':emptyState('✓','Your practice space is ready','Choose a learning area and extract the questions, self-assessments and tasks already present in your course documents.','','');
   return pageHead('RECALL IT. APPLY IT.','Practice & tests','Practise with questions written in the style of your own course assessments. Eduvia learns the format from your materials and grounds every new question in the course content.','<button class="secondary-btn" data-page="study">← Study studio</button>')+
-  '<section class="panel practice-setup"><details class="action-disclosure"><summary><div><h3>Build a practice set</h3><p>Choose a learning area, question style and number of questions</p></div><span class="disclosure-cta">＋ Build set</span></summary><div class="disclosure-body"><p>Eduvia studies the assessment style in your uploaded course documents, then writes new questions from the course content using similar wording, command verbs, structure and difficulty. Original document questions remain available separately.</p><div class="practice-controls"><label>Learning area<select id="practiceCourseSelect">'+courseOptions(course?.id||'')+'</select></label><label>Question style<select id="questionStyle"><option value="assessment" selected>Assessment-style practice (learn from course assessments)</option><option value="source">Original questions &amp; tasks from documents</option></select></label><label>Number of questions<select id="questionCount"><option>5</option><option selected>10</option><option>15</option></select></label><button class="primary-btn" data-action="generate-practice">Generate practice set</button></div><p class="privacy-note-inline">Practice uses your on-device course documents and preserves the original question and page reference.</p></div></details></section>'+results;
+  '<section class="panel practice-setup"><details class="action-disclosure"><summary><div><h3>Build a practice set</h3><p>Choose a learning area, question style and number of questions</p></div><span class="disclosure-cta">＋ Build set</span></summary><div class="disclosure-body"><p>Eduvia studies the assessment style in your uploaded course documents, then writes new questions from the course content using similar wording, command verbs, structure and difficulty. Original document questions remain available separately.</p><div class="practice-controls"><label>Learning area<select id="practiceCourseSelect">'+courseOptions(course?.id||'')+'</select></label><label>Question style<select id="questionStyle"><option value="assessment" selected>Assessment-style practice (learn from course assessments)</option><option value="source">Original questions &amp; tasks from documents</option></select></label><label>Number of questions<select id="questionCount"><option>5</option><option selected>10</option><option>15</option></select></label><button class="primary-btn" data-action="generate-practice">Generate practice set</button></div><p class="privacy-note-inline">Assessment-style practice sends selected assessment examples and course excerpts to Eduvia’s AI service to create new questions. Eduvia uses those excerpts for this request; original document questions remain available separately and are extracted on this device.</p></div></details></section>'+results;
 }
 
 
@@ -644,79 +645,94 @@ function checkPracticeAnswers(){
 }
 
 async function generatePractice(){
-  const course=selectedCourse('practiceCourseSelect')||selectedCourse('practiceCourse')||data.courses[0];
-  if(!course){toast('Import or add your learning-area list first.');return}
-  const count=Number(document.getElementById('questionCount')?.value)||10,style=document.getElementById('questionStyle')?.value||'assessment';
-  const sources=await loadCourseText(course.id);
-  let generated;
-  if(style==='assessment'){
-    const builder=window.eduStudyQuizCore;
-    const ai=window.eduIntelligenceClient;
-    if(!builder?.buildAssessmentStyleProfile||!ai?.generateAssessmentPractice){
-      toast('Assessment-style practice is not available in this app version. Refresh Eduvia and try again.');return;
-    }
-    const bank=builder.extractDocumentQuestions(sources,2000);
-    const profile=builder.buildAssessmentStyleProfile(bank);
-    const facts=builder.sourcePassages(sources);
-    const uniqueFacts=[];
-    const seenFacts=new Set();
-    facts.forEach((item,index)=>{
-      const key=builder.normalize(item.sentence||'');
-      if(!key||seenFacts.has(key))return;
-      seenFacts.add(key);
-      uniqueFacts.push({
-        id:'F'+(uniqueFacts.length+1),
-        text:item.sentence,
-        citation:item.citation||[item.source,item.location].filter(Boolean).join(' · ')
+  if(studioPracticeGenerating)return;
+  studioPracticeGenerating=true;
+  const buttons=[...document.querySelectorAll('[data-action="generate-practice"]')];
+  buttons.forEach(button=>{button.disabled=true;button.setAttribute('aria-busy','true')});
+  try{
+    const course=selectedCourse('practiceCourseSelect')||selectedCourse('practiceCourse')||data.courses[0];
+    if(!course){toast('Import or add your learning-area list first.');return}
+    const count=Number(document.getElementById('questionCount')?.value)||10;
+    const style=document.getElementById('questionStyle')?.value||'assessment';
+    const sources=await loadCourseText(course.id);
+    let generated;
+    if(style==='assessment'){
+      const builder=window.eduStudyQuizCore;
+      const ai=window.eduIntelligenceClient;
+      if(!builder?.buildAssessmentStyleProfile||!ai?.generateAssessmentPractice){
+        toast('Assessment-style practice is not available in this app version. Refresh Eduvia and try again.');return;
+      }
+      const bank=builder.extractDocumentQuestions(sources,2000);
+      const profile=builder.buildAssessmentStyleProfile(bank);
+      const facts=builder.sourcePassages(sources);
+      const uniqueFacts=[];
+      const seenFacts=new Set();
+      facts.forEach(item=>{
+        const key=builder.normalize(item.sentence||'');
+        if(!key||seenFacts.has(key))return;
+        seenFacts.add(key);
+        uniqueFacts.push({
+          id:'F'+(uniqueFacts.length+1),
+          text:item.sentence,
+          citation:item.citation||[item.source,item.location].filter(Boolean).join(' · ')
+        });
       });
-    });
-    const selectedFacts=builder.selectDistributedSourceFacts(uniqueFacts,32);
-    const examples=profile.examples.slice(0,16).map((item,index)=>({
-      id:'S'+(index+1),prompt:item.prompt,questionKind:item.questionKind,patterns:item.patterns
-    }));
-    if(examples.length<2){
-      toast('Eduvia needs at least two real assessment questions in the linked documents to learn this course’s question style. Original document questions are available in the other practice mode.');return;
-    }
-    if(uniqueFacts.length<4){
-      toast('There is not enough readable course content to write new questions safely. Check that the course materials are linked and readable.');return;
-    }
-    toast('Learning the assessment style and creating new questions from your course content…');
-    let result;
-    try{
-      result=await ai.generateAssessmentPractice({
+      const selectedFacts=builder.selectDistributedSourceFacts(uniqueFacts,32);
+      const examples=profile.examples.slice(0,16).map((item,index)=>({
+        id:'S'+(index+1),prompt:item.prompt,questionKind:item.questionKind,patterns:item.patterns
+      }));
+      if(examples.length<2){
+        toast('Eduvia needs at least two real assessment questions in the linked documents to learn this course’s question style. Original document questions are available in the other practice mode.');return;
+      }
+      if(uniqueFacts.length<4){
+        toast('There is not enough readable course content to write new questions safely. Check that the course materials are linked and readable.');return;
+      }
+      const accepted=window.confirm(
+        'Assessment-style practice sends selected assessment examples and course excerpts to Eduvia’s AI service to create new questions. Continue?'
+      );
+      if(!accepted)return;
+      toast('Learning the assessment style and creating new questions from your course content…');
+      const result=await ai.generateAssessmentPractice({
         course:course.name||course.code||'Course',
         count,
         styleProfile:profile,
         assessmentExamples:examples,
         sourceFacts:selectedFacts
       });
-    }catch(error){
-      toast(error?.message||'Eduvia could not create assessment-style questions from the linked course documents.');
+      generated={
+        title:(course.code||course.name)+' · assessment-style practice',
+        source:'New questions generated in the style of '+bank.length+' source assessment questions, using '+selectedFacts.length+' representative course passages sampled across the uploaded documents. These are generated practice questions, not official examination questions.',
+        questions:(result.questions||[]).map(item=>({
+          ...item,
+          question:item.prompt,
+          fromDocument:false,
+          generatedInAssessmentStyle:true
+        })),
+        requestedCount:count
+      };
+    }else{
+      generated=localPractice(course,sources,count,style);
+    }
+    if(!generated.questions.length){
+      toast('No usable questions were produced from the linked course materials. Check that the documents contain assessment examples and readable course facts.');
       return;
     }
-    generated={
-      title:(course.code||course.name)+' · assessment-style practice',
-      source:'New questions generated in the style of '+bank.length+' source assessment questions, using '+selectedFacts.length+' representative course passages sampled across the uploaded documents. These are practice questions, not official examination questions.',
-      questions:(result.questions||[]).map(item=>({
-        ...item,
-        question:item.prompt,
-        fromDocument:false,
-        generatedInAssessmentStyle:true
-      })),
-      requestedCount:count
-    };
-  }else{
-    generated=localPractice(course,sources,count,style);
+    studioPractice=generated;
+    studioPracticeAttempt=null;
+    if(generated.questions.length<count)toast('Eduvia created '+generated.questions.length+' relevant questions. It did not invent unsupported course content.');
+    window.practiceCourseId=course.id;
+    currentPage='practice';
+    render();
+    document.querySelector('.practice-results')?.scrollIntoView({behavior:'smooth',block:'start'});
+  }catch(error){
+    toast(error?.message||'Eduvia could not generate this practice set. Please try again.');
+  }finally{
+    studioPracticeGenerating=false;
+    buttons.forEach(button=>{
+      if(button.isConnected){button.disabled=false;button.removeAttribute('aria-busy')}
+    });
   }
-  if(!generated.questions.length){
-    toast(style==='mcq'?'No reliable objective questions could be built from the assessed course concepts.':'No original assessment questions were found. Add course assessment materials and try again.');
-    return;
-  }
-  studioPractice=generated;studioPracticeAttempt=null;
-  if(generated.questions.length<count)toast('Eduvia created '+generated.questions.length+' relevant questions. It did not invent unsupported course content.');
-  window.practiceCourseId=course.id;currentPage='practice';render();document.querySelector('.practice-results')?.scrollIntoView({behavior:'smooth',block:'start'});
 }
-
 document.addEventListener('change',e=>{if(e.target.id==='materialImportFile'&&e.target.files?.length>1){e.stopImmediatePropagation();toast('Add materials one file at a time so you can link each one to the right course.');handleStudioFile('material',e.target.files[0])}},true);
 document.addEventListener('change',e=>{if(e.target.id==='courseImportFile')handleStudioFile('courses',e.target.files[0]);if(e.target.id==='timetableImportFile')handleStudioFile('timetable',e.target.files[0]);if(e.target.id==='materialImportFile')handleStudioFile('material',e.target.files[0])});
 document.addEventListener('submit',e=>{if(e.target.id==='availabilityForm'){e.preventDefault();saveAvailability(e.target)}});

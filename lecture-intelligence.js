@@ -30,8 +30,60 @@
       if(/^\d{1,5}$/.test(trimmed))return false;
       if(/^\d{2}:\d{2}(?::\d{2})?[.,]\d{3}\s+-->\s+\d{2}:\d{2}(?::\d{2})?[.,]\d{3}/.test(trimmed))return false;
       if(/^(NOTE|STYLE|REGION)(?:\s|$)/.test(trimmed))return false;
+
+      // Remove repeated textbook running headers, page footers and decorative credits.
+      if(/^DATA STRUCTURE AND ALGORITHM(?:\s+\d+)?$/i.test(trimmed))return false;
+      if(/^(?:Basic Data Types and their Associated Operation|Composite Data Type and their Implementation|Abstract Data Types \(ADT\)|Graphs and Graph Algorithm)$/i.test(trimmed))return false;
+      if(/^Reading time\s*:/i.test(trimmed))return false;
+      if(/^(?:Photo by|Source)\s*:/i.test(trimmed))return false;
+      if(/^(?:Main Content|Introduction)$/i.test(trimmed))return false;
+
+      // Keep unit structure as citation metadata instead of mixing it into a teaching sentence.
+      const unit=trimmed.match(/^Unit\s+(\d+)\s*(?::\s*(.+))?$/i);
+      if(unit)return '[SECTION: Unit '+unit[1]+(unit[2]?' — '+unit[2]:'')+']';
       return true;
     }).join('\n').replace(/\n{3,}/g,'\n\n').trim();
+  }
+
+  function extractPdfTextItems(items){
+    const lines=[];
+    let current='',lineY=null;
+    const flush=()=>{
+      if(current.trim())lines.push(current.trim());
+      current='';lineY=null;
+    };
+    for(const item of Array.isArray(items)?items:[]){
+      const value=String(item?.str||'').replace(/\s+/g,' ').trim();
+      if(!value){if(item?.hasEOL)flush();continue}
+      const transform=Array.isArray(item?.transform)?item.transform:null;
+      const y=transform?Number(transform[5]):NaN;
+      if(current&&Number.isFinite(y)&&Number.isFinite(lineY)&&Math.abs(y-lineY)>2.5)flush();
+      current+=(current?' ':'')+value;
+      if(Number.isFinite(y)&&!Number.isFinite(lineY))lineY=y;
+      if(item?.hasEOL)flush();
+    }
+    flush();
+    return lines.join('\n');
+  }
+
+  function splitLectureText(value,maxChars=40000){
+    const source=String(value||'');
+    if(!source)return [];
+    const limit=Math.max(1000,Math.floor(Number(maxChars)||40000));
+    const chunks=[];
+    let start=0;
+    while(start<source.length){
+      let end=Math.min(source.length,start+limit);
+      if(end<source.length){
+        const newline=source.lastIndexOf('\n',end);
+        const space=source.lastIndexOf(' ',end);
+        const boundary=Math.max(newline,space);
+        if(boundary>start+limit*.6)end=boundary+1;
+      }
+      chunks.push(source.slice(start,end));
+      start=end;
+    }
+    return chunks;
   }
   function markersFromLine(line,current){
     const page=line.match(/^\s*\[PAGE\s*:?\s*([^\]]+)\]\s*$/i);
@@ -102,11 +154,26 @@
       return {...item,score:salience+lengthBonus+sectionBonus};
     }).sort((a,b)=>b.score-a.score||a.position-b.position);
     const chosen=[];
-    const max=Math.max(1,Math.min(8,Math.floor(Number(limit)||6)));
+    const max=Math.max(1,Math.min(40,Math.floor(Number(limit)||6)));
+
+    // Divide the transcript into chronological bands before ranking. This prevents
+    // repeated front-matter terms from monopolising every key point in a long PDF.
+    const buckets=Array.from({length:Math.min(max,candidates.length)},()=>[]);
     for(const candidate of candidates){
-      if(chosen.some(item=>sentenceSimilarity(item,candidate)>.72))continue;
-      chosen.push(candidate);
-      if(chosen.length>=max)break;
+      const bucketIndex=Math.min(buckets.length-1,Math.floor(candidate.position/Math.max(1,sentences.length)*buckets.length));
+      buckets[bucketIndex].push(candidate);
+    }
+    for(const bucket of buckets){
+      bucket.sort((a,b)=>b.score-a.score||a.position-b.position);
+      const candidate=bucket.find(item=>!chosen.some(existing=>sentenceSimilarity(existing,item)>.72));
+      if(candidate)chosen.push(candidate);
+    }
+    if(chosen.length<max){
+      for(const candidate of candidates){
+        if(chosen.some(item=>item.position===candidate.position||sentenceSimilarity(item,candidate)>.72))continue;
+        chosen.push(candidate);
+        if(chosen.length>=max)break;
+      }
     }
     chosen.sort((a,b)=>a.position-b.position);
     const topics=[...frequencies.entries()].filter(([,count])=>count>=2).sort((a,b)=>b[1]-a[1]).slice(0,8).map(([term])=>term);
@@ -129,7 +196,7 @@
     return url.href;
   }
 
-  root.eduLectureIntelligenceCore={cleanTranscript,sentencesFromTranscript,summarizeLecture,validateGoogleSource,locationLabel};
+  root.eduLectureIntelligenceCore={cleanTranscript,extractPdfTextItems,splitLectureText,sentencesFromTranscript,summarizeLecture,validateGoogleSource,locationLabel};
 
   if(typeof document==='undefined')return;
 

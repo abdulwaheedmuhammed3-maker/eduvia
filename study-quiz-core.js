@@ -174,7 +174,7 @@
     text = text.replace(/(\[(?:PAGE|SLIDE|SECTION|SOURCE)\s*:?[^\]]+\])/gi, '\n$1\n');
     const lead = PROMPT_LEAD_SOURCE;
     text = text
-      .replace(new RegExp('([.!?])\\s+(?=(?:\\d{1,2}(?:\\.\\d+)*[.)]\\s*)?' + lead + '\\b)', 'gi'), '$1\n')
+      .replace(new RegExp('([!?]|(?<!\\d)\\.)\\s+(?=(?:\\d{1,2}(?:\\.\\d+)*[.)]\\s*)?' + lead + '\\b)', 'gi'), '$1\n')
       .replace(new RegExp('\\s+(?=\\d{1,2}(?:\\.\\d+)*[.)]\\s*(?:' + lead + ')\\b)', 'gi'), '\n')
       .replace(/\s+(?=(?:question|q|saq|task|activity|exercise|assignment)\s*(?:no\.?\s*)?[\w.-]*\s*[:.)-])/gi, '\n')
       .replace(/\s+(?=(?:self[-\s]?assessment questions?|review questions?|revision questions?|tutorial questions?|practice questions?|questions for discussion|discussion questions?|end[-\s]?of[-\s]?unit questions?|exercises?|assignments?|activities|tasks?|problems?|problem set|test your understanding|check your understanding|assessment questions?)\b)/gi, '\n');

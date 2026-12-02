@@ -139,6 +139,19 @@
     });
   }
 
+  async function generateAssessmentPractice(options = {}) {
+    return apiRequest('/v1/intelligence/practice', {
+      method: 'POST',
+      body: {
+        course: options.course || 'Course',
+        count: options.count || 10,
+        styleProfile: options.styleProfile || {},
+        assessmentExamples: options.assessmentExamples || [],
+        sourceFacts: options.sourceFacts || []
+      }
+    });
+  }
+
   async function connectedGoogleStatus() {
     const result = await apiRequest('/v1/google/status', { method: 'GET' });
     state.googleConnected = Boolean(result.connected);
@@ -642,6 +655,7 @@
   root.eduIntelligenceClient = {
     tutor,
     summarizeLecture,
+    generateAssessmentPractice,
     checkHealth,
     apiRequest,
     saveImportedLecture

@@ -173,18 +173,6 @@
     return description.charAt(0).toLocaleLowerCase() + description.slice(1);
   }
 
-  function stableHash(value) {');
-    let description = String(sentence || '').replace(new RegExp(escaped, 'i'), '');
-    description = description
-      .replace(/^\s*[,;:—–-]+\s*/, '')
-      .replace(/^\s*(?:is|are|was|were|means|refers?\s+to|defined\s+as)\b\s*/i, '')
-      .replace(/^\s*[,;:—–-]+\s*/, '')
-      .replace(/[.!?]+\s*$/, '')
-      .trim();
-    if (description.length < 18 || description.length > 240) return '';
-    return description.charAt(0).toLocaleLowerCase() + description.slice(1);
-  }
-
   function stableHash(value) {
     let hash = 2166136261;
     for (let index = 0; index < value.length; index += 1) {

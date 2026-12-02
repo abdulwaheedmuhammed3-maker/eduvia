@@ -110,7 +110,7 @@ test('changed assets are versioned identically in HTML and the new offline cache
  assert.ok(html.includes('ai-tutor.css?v=ai-tutor-1'));
  assert.ok(sw.includes('./ai-tutor.js?v=ai-tutor-1'));
  assert.ok(sw.includes('./ai-tutor.css?v=ai-tutor-1'));
- assert.ok(workerCacheVersion(sw)==='eduvia-v113-tma-question-rotation');
+ assert.ok(workerCacheVersion(sw)==='eduvia-v114-whole-document-question-bank');
 });
 function workerCacheVersion(source){return source.match(/const CACHE = '([^']+)'/)?.[1]||''}
 
@@ -466,7 +466,7 @@ test('practice rotates through source questions and force-refreshes the installe
  assert.ok(studio.includes("style=document.getElementById('questionStyle')?.value||'source'"));
  assert.ok(!studio.slice(studio.indexOf('function localPractice'),studio.indexOf('function checkPracticeAnswers')).includes('questionBank.slice(0,count)'));
  assert.ok(html.includes('source-question-bank=2&tma=1&rotate=1'));
- assert.ok(sw.includes("const CACHE = 'eduvia-v113-tma-question-rotation'"));
+ assert.ok(sw.includes("const CACHE = 'eduvia-v114-whole-document-question-bank'"));
  assert.ok(sw.includes('source-question-bank=2&tma=1&rotate=1'));
 });
 

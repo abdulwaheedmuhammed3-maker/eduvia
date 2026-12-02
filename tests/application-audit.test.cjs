@@ -108,7 +108,7 @@ test('changed assets are versioned identically in HTML and the new offline cache
  assert.ok(html.includes('ai-tutor.css?v=ai-tutor-1'));
  assert.ok(sw.includes('./ai-tutor.js?v=ai-tutor-1'));
  assert.ok(sw.includes('./ai-tutor.css?v=ai-tutor-1'));
- assert.ok(workerCacheVersion(sw)==='eduvia-v111-comprehensive-lecture-notes');
+ assert.ok(workerCacheVersion(sw)==='eduvia-v112-source-question-bank');
 });
 function workerCacheVersion(source){return source.match(/const CACHE = '([^']+)'/)?.[1]||''}
 

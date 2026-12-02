@@ -42,18 +42,19 @@ test('backup previews and imports reject partial or malformed planner data befor
  assert.ok(feature.includes('safetyPortableZip()'));
 });
 
-test('study practice defaults to source-grounded objective questions with four choices and automatic marking',()=>{
+test('practice sets are extracted from document questions and tasks instead of generated from arbitrary passages',()=>{
  assert.equal((studio.match(/function localPractice\(course,sources,count,style\)\{/g)||[]).length,1);
- assert.ok(studio.includes("if(style==='mcq')"));
- assert.ok(studio.includes("courseName:course.name,courseCode:course.code"));
- assert.ok(studio.includes('buildObjectiveQuestions({title:course.name,courseName:course.name,courseCode:course.code,reflection:{topics:topicList}},sources,topicList,count)'));
- assert.ok(studio.includes('option value="mcq" selected>Objective (multiple choice)'));
- assert.ok(studio.includes("questionStyle')?.value||'mcq'"));
- assert.ok(studio.includes('data-action="check-practice"'));
+ assert.ok(quizCore.includes('function extractDocumentQuestions(sources, limit = 100)'));
+ assert.ok(studio.includes('extractDocumentQuestions?.(sources,500)'));
+ assert.ok(studio.includes('Original questions and tasks extracted from your uploaded course documents'));
+ assert.ok(studio.includes("option value=\"source\" selected>Course questions &amp; tasks from documents</option>"));
+ assert.ok(studio.includes("No actual questions, self-assessments, exercises or tasks were found"));
+ assert.ok(studio.includes('questionKind:item.questionKind'));
+ assert.ok(studio.includes('fromDocument:true'));
+ assert.ok(!studio.includes('Explain this idea from your course material in your own words:'));
+ assert.ok(!studio.includes('Using the cited passage, explain the idea in your own words'));
+ assert.ok(!studio.includes('Course topic list'));
  assert.ok(studio.includes('function checkPracticeAnswers()'));
- assert.ok(quizCore.includes('options.length !== 4'));
- assert.ok(quizCore.includes('correctOption'));
- assert.ok(quizCore.includes('citation:'));
 });
 
 test('term archives retain class reflections and study quiz attempts',()=>{
@@ -107,7 +108,7 @@ test('changed assets are versioned identically in HTML and the new offline cache
  assert.ok(html.includes('ai-tutor.css?v=ai-tutor-1'));
  assert.ok(sw.includes('./ai-tutor.js?v=ai-tutor-1'));
  assert.ok(sw.includes('./ai-tutor.css?v=ai-tutor-1'));
- assert.ok(workerCacheVersion(sw)==='eduvia-v111-comprehensive-lecture-notes');
+ assert.ok(workerCacheVersion(sw)==='eduvia-v112-source-question-bank');
 });
 function workerCacheVersion(source){return source.match(/const CACHE = '([^']+)'/)?.[1]||''}
 

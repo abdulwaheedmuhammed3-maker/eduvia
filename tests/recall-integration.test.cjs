@@ -106,7 +106,7 @@ test('voice reflection assets are built, cached and syntax-checked', () => {
   assert.ok(workflow.includes('node --check voice-reflection.js'));
   assert.ok(workflow.includes('node --check ai-tutor.js'));
   assert.ok(workflow.includes('node --check notifications-worker/src/intelligence.js'));
-  assert.ok(workflow.includes("eduvia-v111-comprehensive-lecture-notes"));
+  assert.ok(workflow.includes("eduvia-v112-source-question-bank"));
 });
 test('Android build declares the native microphone capture permissions requested by Capacitor WebView', () => {
   assert.ok(androidPrep.includes('android.permission.RECORD_AUDIO'));

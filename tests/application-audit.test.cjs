@@ -110,9 +110,9 @@ test('changed assets are versioned identically in HTML and the new offline cache
  assert.ok(sw.includes('first-run-alerts-6'));
  assert.ok(sw.includes('first-run-alert-optin-2'));
  assert.ok(sw.includes('./styles.css?v=entry-flow-4&rev=application-audit-1'));
- assert.ok(html.includes('ai-tutor.js?v=ai-tutor-1'));
+ assert.ok(html.includes('ai-tutor.js?v=ai-tutor-2&assessment-style=1'));
  assert.ok(html.includes('ai-tutor.css?v=ai-tutor-1'));
- assert.ok(sw.includes('./ai-tutor.js?v=ai-tutor-1'));
+ assert.ok(sw.includes('./ai-tutor.js?v=ai-tutor-2&assessment-style=1'));
  assert.ok(sw.includes('./ai-tutor.css?v=ai-tutor-1'));
  assert.ok(workerCacheVersion(sw)==='eduvia-v115-assessment-style-practice');
 });
@@ -468,7 +468,7 @@ test('practice rotates through source questions and force-refreshes the installe
  assert.ok(quizCore.includes('function selectDocumentQuestions(questions, count, previousIds = [], random = Math.random)'));
  assert.ok(studio.includes("selectFresh(questionBank,count)"));
  assert.ok(studio.includes("eduvia-source-practice-history-v1:"));
- assert.ok(studio.includes("style=document.getElementById('questionStyle')?.value||'source'"));
+ assert.ok(studio.includes("style=document.getElementById('questionStyle')?.value||'assessment'"));
  assert.ok(!studio.slice(studio.indexOf('function localPractice'),studio.indexOf('function checkPracticeAnswers')).includes('questionBank.slice(0,count)'));
  assert.ok(html.includes('source-question-bank=3&whole-document-scan=1&all-activities=1'));
  assert.ok(sw.includes("const CACHE = 'eduvia-v115-assessment-style-practice'"));

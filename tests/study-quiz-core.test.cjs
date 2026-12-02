@@ -244,3 +244,20 @@ test('source question extraction de-duplicates repeated question text across pag
   assert.equal(questions.length,1);
   assert.equal(questions[0].question,'Define a queue and state its main property.');
 });
+
+
+test('bracketed SAQ labels and unpunctuated question stems are extracted from course PDFs',()=>{
+  const questions=core.extractDocumentQuestions([{
+    name:'CSC 317 notes.pdf',
+    text:[
+      '[PAGE 108]',
+      '[SECTION: Unit 3: Queue]',
+      '[SAQ2] What are the basic operations performed on a queue',
+      '[SAQ3] Explain the difference between enqueue and dequeue.'
+    ].join('\n')
+  }]);
+
+  assert.equal(questions.length,2);
+  assert.equal(questions[0].question,'What are the basic operations performed on a queue');
+  assert.equal(questions[1].question,'Explain the difference between enqueue and dequeue.');
+});

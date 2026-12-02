@@ -189,7 +189,8 @@
       .replace(new RegExp('([!?]|(?<!\\d)\\.)\\s+(?=(?:\\d{1,2}(?:\\.\\d+)*[.)]\\s*)?' + PROMPT_LEAD_SOURCE + '\\b)', 'gi'), '$1\n')
       .replace(new RegExp('\\s+(?=\\d{1,2}(?:\\.\\d+)*[.)]\\s*(?:' + PROMPT_LEAD_SOURCE + ')\\b)', 'gi'), '\n')
       .replace(new RegExp('\\s+(?=(?:question|q|saq|task|activity|exercise|assignment)\\s*(?:no\\.?\\s*)?[\\w.-]*\\s*[:.)–—-])', 'gi'), '\n')
-      .replace(/\s+(?=\[(?:question|q|saq|task|activity|exercise|assignment)\s*[\w.-]*\])/gi, '\n');
+      .replace(/\s+(?=\[(?:question|q|saq|task|activity|exercise|assignment)\s*[\w.-]*\])/gi, '\n')
+      .replace(new RegExp('((?:self[-\\s]?assessment(?:\\s+questions?)?|tutor[-\\s]?marked assessment(?:\\s+questions?)?|tutor[-\\s]?marked assignment(?:\\s+questions?)?|tma(?:\\s+questions?)?))\\s*(?=' + PROMPT_LEAD_SOURCE + '\\b)', 'gi'), '$1\\n');
     return text.split(/\n+/).map(line => line.trim()).filter(Boolean);
   }
 
@@ -309,7 +310,10 @@
         if(marker){
           flush();
           const kind=marker[1].toLowerCase(),value=marker[2].trim();
-          if(kind==='page')page=value;
+          if(kind==='page'){
+            page=value;
+            if(inActivity){inActivity=false;activityTitle='';}
+          }
           if(kind==='slide')slide=value;
           if(kind==='section'){
             section=value;
@@ -370,14 +374,14 @@
         const explicitQuestion=questionLead&&(/\?/.test(candidate)||stripped.numbered||inQuestionSection);
         const explicitTask=taskLead&&(stripped.numbered||inQuestionSection||inActivity||stripped.bullet||/\?$/.test(candidate));
 
-        if(inActivity&&stripped.bullet){
+        if(inActivity){
           if(pending&&pending.text.length<1500){
             pending.text+=' '+candidate;
-          }else{
+          }else if(candidate){
             pending={
               text:activityTitle?activityTitle+' — '+candidate:candidate,
               numbered:true,
-              bullet:true,
+              bullet:stripped.bullet,
               inQuestionSection:true,
               inActivity:true,
               page,slide,section
@@ -396,7 +400,7 @@
             inActivity,
             page,slide,section
           };
-          const requiresContinuation=/(?:following|below|listed|mentioned|each of the following|with the aid of a diagram)\s*[:?]?$/i.test(candidate);
+          const requiresContinuation=/(?:following|below|listed|mentioned|each of the following|with the aid of a diagram)(?:\s+\w+){0,4}\s*[:?]?$/i.test(candidate);
           if((/[.!?]$/.test(candidate)&&!requiresContinuation)||candidate.length>=1500)flush();
           continue;
         }
@@ -407,7 +411,7 @@
           const startsNewContext=isLikelyOtherHeading(rawLine)||isQuestionSectionHeading(rawLine)||activityHeading(rawLine);
           if(!startsNewContext&&(isSubpart||likelyContinuation)){
             pending.text+=' '+rawLine;
-            const requiresContinuation=/(?:following|below|listed|mentioned|each of the following|with the aid of a diagram)\s*[:?]?$/i.test(pending.text);
+            const requiresContinuation=/(?:following|below|listed|mentioned|each of the following|with the aid of a diagram)(?:\s+\w+){0,4}\s*[:?]?$/i.test(pending.text);
             if(/[.!?]$/.test(rawLine)&&!requiresContinuation)flush();
             continue;
           }

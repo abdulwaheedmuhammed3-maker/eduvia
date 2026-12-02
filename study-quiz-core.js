@@ -489,6 +489,39 @@
     };
   }
 
+  function selectDistributedSourceFacts(items, limit = 32) {
+    const list=Array.isArray(items)?items.filter(Boolean):[];
+    const wanted=Math.max(1,Math.min(64,Math.floor(Number(limit)||32)));
+    if(list.length<=wanted)return list.slice();
+    const selected=[];
+    const selectedIds=new Set();
+    const bucketCount=Math.min(wanted,list.length);
+    const buckets=Array.from({length:bucketCount},()=>[]);
+    list.forEach((item,index)=>{
+      const bucket=Math.min(bucketCount-1,Math.floor(index/list.length*bucketCount));
+      buckets[bucket].push({item,index});
+    });
+    for(const bucket of buckets){
+      const candidate=bucket.find(entry=>{
+        const key=normalize(entry.item.sentence||entry.item.text||entry.item.id||entry.index);
+        return key&&!selectedIds.has(key);
+      });
+      if(!candidate)continue;
+      const key=normalize(candidate.item.sentence||candidate.item.text||candidate.item.id||candidate.index);
+      selected.push(candidate.item);
+      selectedIds.add(key);
+    }
+    if(selected.length<wanted){
+      for(const item of list){
+        const key=normalize(item.sentence||item.text||item.id||'');
+        if(!key||selectedIds.has(key))continue;
+        selected.push(item);selectedIds.add(key);
+        if(selected.length>=wanted)break;
+      }
+    }
+    return selected;
+  }
+
   function containsPhrase(sentence, phrase) {
     const text = ' ' + normalize(sentence) + ' ';
     const term = ' ' + normalize(phrase) + ' ';
@@ -658,5 +691,5 @@
     return questions;
   }
 
-  return { buildObjectiveQuestions, isObjectiveQuestion, extractDocumentQuestions, selectDocumentQuestions, documentQuestionId, assessmentPattern, buildAssessmentStyleProfile, sourcePassages, normalize };
+  return { buildObjectiveQuestions, isObjectiveQuestion, extractDocumentQuestions, selectDocumentQuestions, documentQuestionId, assessmentPattern, buildAssessmentStyleProfile, selectDistributedSourceFacts, sourcePassages, normalize };
 });

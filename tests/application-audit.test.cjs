@@ -215,7 +215,8 @@ test('Android pull requests use temporary signing and cannot publish the beta re
  assert.ok(workflow.includes("if: github.event_name == 'pull_request' || github.ref != 'refs/heads/main'"));
  assert.ok(workflow.includes("if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'"));
  assert.ok(workflow.includes('npm run android:prepare'));
- assert.ok(workflow.includes('./gradlew assembleDebug'));
+ assert.ok(workflow.includes('./gradlew --no-daemon --max-workers=2 assembleDebug'));
+ assert.ok(workflow.includes('for attempt in 1 2 3'));
  assert.ok(workflow.includes('actions/upload-artifact@v7'));
  assert.ok(workflow.includes('softprops/action-gh-release@v3'));
  assert.ok(workflow.includes('publish:'));

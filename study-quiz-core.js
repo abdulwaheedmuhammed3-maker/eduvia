@@ -325,7 +325,7 @@
         // Wrapped second lines belong to the preceding numbered prompt only when
         // they look like a continuation. A new explanatory paragraph must not be
         // appended as though it were part of the question.
-        if (pending && pending.text.length < 280 && /^[a-z(]/.test(rawLine)) {
+        if (pending && pending.text.length < 420 && /^[A-Za-z(]/.test(rawLine)) {
           pending.text += ' ' + rawLine;
           if (/[.!?]$/.test(rawLine)) flush();
         } else {

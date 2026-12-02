@@ -12,6 +12,8 @@ const appStyles=read('styles.css');
 const experienceStyles=read('experience.css');
 const worker=read('notifications-worker/src/index.js');
 const workflow=read('.github/workflows/validate.yml');
+const html=read('index.html');
+const sw=read('service-worker.js');
 
 test('course and timetable category backup handlers share the same IIFE scope',()=>{
  const exportAt=feature.indexOf('function exportCategoryBackup(kind)');
@@ -46,7 +48,7 @@ test('practice sets are extracted from document questions and tasks instead of g
  assert.equal((studio.match(/function localPractice\(course,sources,count,style\)\{/g)||[]).length,1);
  assert.ok(quizCore.includes('function extractDocumentQuestions(sources, limit = 100)'));
  assert.ok(studio.includes('extractDocumentQuestions?.(sources,500)'));
- assert.ok(studio.includes('Original questions and tasks extracted from your uploaded course documents'));
+ assert.ok(studio.includes("Randomly selected '+questions.length+' of '+questionBank.length+' original questions/tasks found in your uploaded documents"));
  assert.ok(studio.includes("option value=\"source\" selected>Course questions &amp; tasks from documents</option>"));
  assert.ok(studio.includes("No actual questions, self-assessments, exercises or tasks were found"));
  assert.ok(studio.includes('questionKind:item.questionKind'));

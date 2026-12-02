@@ -543,7 +543,16 @@ async function generateTutorial(){
 function localPractice(course,sources,count,style){
  const topicList=Array.isArray(course.topics)?course.topics:[];
  const builder=window.eduStudyQuizCore;
- const questionBank=builder?.extractDocumentQuestions?.(sources,500)||[];
+ const questionBank=builder?.extractDocumentQuestions?.(sources,2000)||[];
+ const scannedPageIds=new Set();
+ (Array.isArray(sources)?sources:[]).forEach(source=>{
+  const text=String(source?.text||'');
+  for(const match of text.matchAll(/\[PAGE\s*:?[ \t]*(\d+)\]/gi))scannedPageIds.add(match[1]);
+ });
+ const questionPageIds=new Set(questionBank.flatMap(item=>(item.occurrences||[{page:item.page}]).map(entry=>String(entry.page||'')).filter(Boolean)));
+ const pagesScanned=scannedPageIds.size;
+ const pagesWithQuestions=questionPageIds.size;
+ const bankSummary='Scanned '+(pagesScanned||'all available')+' document pages · found '+questionBank.length+' unique questions/tasks across '+pagesWithQuestions+' pages';
  const historyKey='eduvia-source-practice-history-v1:'+encodeURIComponent(String(course.id||course.code||course.name));
  let previousIds=[];
  try{previousIds=JSON.parse(localStorage.getItem(historyKey)||'[]');if(!Array.isArray(previousIds))previousIds=[]}catch{}
@@ -581,7 +590,7 @@ function localPractice(course,sources,count,style){
   return {
    title:(course.code||course.name)+' · objective practice',
    source:questions.length
-    ?'Objective questions from source-assessed concepts · selected '+questions.length+' of '+eligible.length+' available'
+    ?bankSummary+' · objective set contains '+questions.length+' questions'
     :'No source-question topic had enough course evidence for four reliable choices. Use Course questions & tasks instead.',
    questions,requestedCount:count
   };
@@ -605,7 +614,7 @@ function localPractice(course,sources,count,style){
  return {
   title:(course.code||course.name)+' · practice',
   source:questions.length
-   ?'Randomly selected '+questions.length+' of '+questionBank.length+' original questions/tasks found in your uploaded documents'
+   ?bankSummary+' · this set contains '+questions.length+' questions/tasks'
    :'No explicit questions or tasks were found in the linked course documents. Eduvia did not invent prompts from ordinary paragraphs.',
   questions,requestedCount:count
  };

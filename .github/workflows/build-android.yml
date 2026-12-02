@@ -32,6 +32,11 @@ jobs:
           distribution: temurin
           java-version: '21'
 
+      - name: Configure Google Maven Central mirror
+        run: |
+          mkdir -p "$HOME/.gradle/init.d"
+          cp scripts/eduvia-maven-central.init.gradle "$HOME/.gradle/init.d/eduvia-maven-central.init.gradle"
+
       - name: Set up Android SDK
         uses: android-actions/setup-android@v4
 
@@ -43,6 +48,16 @@ jobs:
 
       - name: Prepare the app and native permissions
         run: npm run android:prepare
+
+      - name: Cache Gradle dependencies
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: ${{ runner.os }}-eduvia-gradle-${{ hashFiles('android/**/*.gradle*', 'android/**/gradle-wrapper.properties', 'android/gradle.properties') }}
+          restore-keys: |
+            ${{ runner.os }}-eduvia-gradle-
 
       # Never expose the production signing key to pull-request or non-main code.
       - name: Configure the persistent Eduvia beta signing key
@@ -58,7 +73,20 @@ jobs:
 
       - name: Build pull-request or non-main APK with an ephemeral debug key
         if: github.event_name == 'pull_request' || github.ref != 'refs/heads/main'
-        run: cd android && ./gradlew assembleDebug
+        run: |
+          cd android
+          for attempt in 1 2 3; do
+            echo "Android Gradle build attempt ${attempt}/3"
+            if ./gradlew --no-daemon --max-workers=2 assembleDebug; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 3 ]; then
+              delay=$((attempt * 15))
+              echo "Dependency resolution failed; retrying in ${delay}s"
+              sleep "$delay"
+            fi
+          done
+          exit 1
 
       - name: Build installable APK with the persistent beta key
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
@@ -67,7 +95,20 @@ jobs:
           EDUVIA_ANDROID_KEYSTORE_PASSWORD: ${{ secrets.EDUVIA_ANDROID_KEYSTORE_PASSWORD }}
           EDUVIA_ANDROID_KEY_ALIAS: ${{ secrets.EDUVIA_ANDROID_KEY_ALIAS }}
           EDUVIA_ANDROID_KEY_PASSWORD: ${{ secrets.EDUVIA_ANDROID_KEY_PASSWORD }}
-        run: cd android && ./gradlew assembleDebug
+        run: |
+          cd android
+          for attempt in 1 2 3; do
+            echo "Android Gradle build attempt ${attempt}/3"
+            if ./gradlew --no-daemon --max-workers=2 assembleDebug; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 3 ]; then
+              delay=$((attempt * 15))
+              echo "Dependency resolution failed; retrying in ${delay}s"
+              sleep "$delay"
+            fi
+          done
+          exit 1
 
       - name: Upload APK build artifact
         uses: actions/upload-artifact@v7

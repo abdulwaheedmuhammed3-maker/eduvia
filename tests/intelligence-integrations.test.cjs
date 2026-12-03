@@ -71,7 +71,7 @@ test('AI Tutor is attached to the existing Ask Eduvia renderer without replacing
   const index = fs.readFileSync('index.html', 'utf8');
   const tutor = fs.readFileSync('ai-tutor.js', 'utf8');
   const expansion = fs.readFileSync('learning-expansions.js', 'utf8');
-  assert.ok(index.includes('ai-tutor.js?v=ai-tutor-1'));
+  assert.ok(index.includes('ai-tutor.js?v=ai-tutor-2&assessment-style=1'));
   assert.ok(tutor.includes("const originalAsk = pageRenderers.ask"));
   assert.ok(tutor.includes("return originalAsk() + renderExtras()"));
   assert.ok(expansion.includes('ask:renderExpandedAsk'));
@@ -111,4 +111,138 @@ test('Workers AI reports a clear unavailable response when its binding is missin
     () => runEduviaAi({}, 'System', [{ role: 'user', content: 'Hello' }]),
     /not enabled/
   );
+});
+
+
+test('assessment practice endpoint generates new questions from course facts in supplied assessment style', async () => {
+  const { handleIntelligenceRequest } = await import('../notifications-worker/src/intelligence.js');
+  let captured;
+  const env = {
+    DB: {
+      prepare(sql) {
+        return {
+          bind() {
+            return {
+              async first() {
+                if (sql.includes('SELECT session_hash')) {
+                  return { session_hash: 'test-session', expires_at: Date.now() + 3600000, daily_date: new Date().toISOString().slice(0, 10), daily_requests: 0 };
+                }
+                return { ai_requests: 1 };
+              },
+              async run() { return { success: true }; }
+            };
+          }
+        };
+      }
+    },
+    AI_MODEL: '@cf/google/gemma-4-26b-a4b-it',
+    AI: {
+      async run(model, input) {
+        captured = input;
+        return {
+          response: JSON.stringify({
+            questions: [
+              {
+                prompt: 'Given a linked list containing duplicate values, write an algorithm to remove the duplicates.',
+                questionKind: 'programming',
+                answerGuidance: 'Traverse the list while tracking values already visited; unlink a node when its value has already appeared.',
+                evidence: [{ id: 'F1', quote: 'A linked list stores data in nodes connected by references.' }],
+                styleExampleId: 'S2',
+                stylePattern: 'scenario-or-application'
+              },
+              {
+                prompt: 'Differentiate between the time complexity of linear search and binary search.',
+                questionKind: 'task',
+                answerGuidance: 'Linear search is O(n), while binary search is O(log n) on sorted data.',
+                evidence: [{ id: 'F2', quote: 'Binary search repeatedly halves a sorted search interval.' }],
+                styleExampleId: 'S1',
+                stylePattern: 'comparison'
+              },
+              {
+                prompt: 'Explain an unrelated networking protocol that is not described in these course facts.',
+                questionKind: 'question',
+                answerGuidance: 'A model-generated answer that is not supported by the cited material.',
+                evidence: [{ id: 'F1', quote: 'This quotation is not present in the supplied linked-list source fact.' }],
+                styleExampleId: 'S1',
+                stylePattern: 'what-question'
+              }
+            ]
+          })
+        };
+      }
+    }
+  };
+  const response = await handleIntelligenceRequest(
+    new Request('https://worker.example/v1/intelligence/practice', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: 'Bearer ' + 'a'.repeat(43)
+      },
+      body: JSON.stringify({
+        course: 'Computer Science',
+        count: 2,
+        styleProfile: {
+          commandVerbs: [{ name: 'differentiate', count: 3 }, { name: 'write', count: 2 }],
+          promptPatterns: [{ name: 'comparison', count: 3 }, { name: 'algorithm-or-programming-task', count: 2 }]
+        },
+        assessmentExamples: [
+          { id: 'S1', prompt: 'Differentiate between an array and a linked list.', patterns: ['comparison'] },
+          { id: 'S2', prompt: 'Given an array, write an algorithm to remove duplicates.', patterns: ['scenario-or-application'] }
+        ],
+        sourceFacts: [
+          { id: 'F1', text: 'A linked list stores data in nodes connected by references.', citation: 'Page 12' },
+          { id: 'F2', text: 'Binary search repeatedly halves a sorted search interval.', citation: 'Page 18' },
+          { id: 'F3', text: 'Linear search checks each item in sequence until a match is found.', citation: 'Page 17' },
+          { id: 'F4', text: 'An algorithm is a finite sequence of instructions for solving a problem.', citation: 'Page 2' }
+        ]
+      })
+    }),
+    env
+  );
+  assert.equal(response.status, 200);
+  const body = await response.json();
+  assert.equal(body.generatedCount, 2);
+  assert.ok(body.questions.every(item => item.verifiedEvidence.length > 0));
+  assert.ok(body.questions.every(item => !item.prompt.includes('unrelated networking protocol')));
+  assert.equal(body.questions[0].generatedInAssessmentStyle, true);
+  assert.equal(body.questions[0].citation, 'Page 12');
+  assert.equal(body.questions[1].citation, 'Page 18');
+  assert.equal(body.questions[0].verifiedEvidence[0].quote, 'A linked list stores data in nodes connected by references.');
+  assert.match(body.note, /not official examination questions/i);
+  assert.ok(captured.messages[0].content.includes('Do not assume a national curriculum'));
+});
+
+test('assessment practice endpoint refuses to run without real assessment examples or enough source facts', async () => {
+  const { handleIntelligenceRequest } = await import('../notifications-worker/src/intelligence.js');
+  const env = {
+    DB: {
+      prepare(sql) {
+        return {
+          bind() {
+            return {
+              async first() {
+                if (sql.includes('SELECT session_hash')) {
+                  return { session_hash: 'test-session', expires_at: Date.now() + 3600000, daily_date: new Date().toISOString().slice(0, 10), daily_requests: 0 };
+                }
+                return { ai_requests: 1 };
+              },
+              async run() { return { success: true }; }
+            };
+          }
+        };
+      }
+    },
+    AI: { async run() { throw new Error('AI must not be called for invalid inputs'); } }
+  };
+  const response = await handleIntelligenceRequest(
+    new Request('https://worker.example/v1/intelligence/practice', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + 'b'.repeat(43) },
+      body: JSON.stringify({ course: 'Biology', count: 5, assessmentExamples: [], sourceFacts: [] })
+    }),
+    env
+  );
+  assert.equal(response.status, 422);
+  assert.match((await response.json()).error, /at least two real assessment questions/i);
 });

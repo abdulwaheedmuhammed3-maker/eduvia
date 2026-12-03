@@ -19,6 +19,6 @@ test('non-core same-origin GET requests are not intercepted for runtime caching'
 });
 
 test('AI Tutor assets are in the explicitly versioned offline core list', () => {
-  assert.ok(source.includes('./ai-tutor.js?v=ai-tutor-1'));
+  assert.ok(source.includes('./ai-tutor.js?v=ai-tutor-2&assessment-style=1'));
   assert.ok(source.includes('./ai-tutor.css?v=ai-tutor-1'));
 });

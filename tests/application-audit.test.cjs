@@ -14,6 +14,8 @@ const worker=read('notifications-worker/src/index.js');
 const workflow=read('.github/workflows/validate.yml');
 const html=read('index.html');
 const sw=read('service-worker.js');
+const aiTutor=read('ai-tutor.js');
+const intelligence=read('notifications-worker/src/intelligence.js');
 const androidWorkflow=read('.github/workflows/build-android.yml');
 const mavenMirror=read('scripts/eduvia-maven-central.init.gradle');
 
@@ -51,8 +53,8 @@ test('practice sets are extracted from document questions and tasks instead of g
  assert.ok(quizCore.includes('function extractDocumentQuestions(sources, limit = 2000)'));
  assert.ok(studio.includes('extractDocumentQuestions?.(sources,2000)'));
  assert.ok(studio.includes("bankSummary+' · this set contains '+questions.length+' questions/tasks"));
- assert.ok(studio.includes("option value=\"source\" selected>Course questions &amp; tasks from documents</option>"));
- assert.ok(studio.includes("No actual questions, self-assessments, exercises or tasks were found"));
+ assert.ok(studio.includes("option value=\"source\">Original questions &amp; tasks from documents</option>"));
+ assert.ok(studio.includes('No explicit questions or tasks were found in the linked course documents'));
  assert.ok(studio.includes('questionKind:item.questionKind'));
  assert.ok(studio.includes('fromDocument:true'));
  assert.ok(!studio.includes('Explain this idea from your course material in your own words:'));
@@ -108,11 +110,11 @@ test('changed assets are versioned identically in HTML and the new offline cache
  assert.ok(sw.includes('first-run-alerts-6'));
  assert.ok(sw.includes('first-run-alert-optin-2'));
  assert.ok(sw.includes('./styles.css?v=entry-flow-4&rev=application-audit-1'));
- assert.ok(html.includes('ai-tutor.js?v=ai-tutor-1'));
+ assert.ok(html.includes('ai-tutor.js?v=ai-tutor-2&assessment-style=1'));
  assert.ok(html.includes('ai-tutor.css?v=ai-tutor-1'));
- assert.ok(sw.includes('./ai-tutor.js?v=ai-tutor-1'));
+ assert.ok(sw.includes('./ai-tutor.js?v=ai-tutor-2&assessment-style=1'));
  assert.ok(sw.includes('./ai-tutor.css?v=ai-tutor-1'));
- assert.ok(workerCacheVersion(sw)==='eduvia-v114-whole-document-question-bank');
+ assert.ok(workerCacheVersion(sw)==='eduvia-v115-assessment-style-practice');
 });
 function workerCacheVersion(source){return source.match(/const CACHE = '([^']+)'/)?.[1]||''}
 
@@ -466,10 +468,10 @@ test('practice rotates through source questions and force-refreshes the installe
  assert.ok(quizCore.includes('function selectDocumentQuestions(questions, count, previousIds = [], random = Math.random)'));
  assert.ok(studio.includes("selectFresh(questionBank,count)"));
  assert.ok(studio.includes("eduvia-source-practice-history-v1:"));
- assert.ok(studio.includes("style=document.getElementById('questionStyle')?.value||'source'"));
+ assert.ok(studio.includes("style=document.getElementById('questionStyle')?.value||'assessment'"));
  assert.ok(!studio.slice(studio.indexOf('function localPractice'),studio.indexOf('function checkPracticeAnswers')).includes('questionBank.slice(0,count)'));
  assert.ok(html.includes('source-question-bank=3&whole-document-scan=1&all-activities=1'));
- assert.ok(sw.includes("const CACHE = 'eduvia-v114-whole-document-question-bank'"));
+ assert.ok(sw.includes("const CACHE = 'eduvia-v115-assessment-style-practice'"));
  assert.ok(sw.includes('source-question-bank=3&whole-document-scan=1&all-activities=1'));
 });
 
@@ -501,4 +503,71 @@ test('Android APK workflow avoids Maven Central rate-limit failures with a mirro
  assert.ok(mavenMirror.includes('gradle.beforeProject'));
  assert.ok(androidWorkflow.includes("if: github.event_name == 'pull_request' || github.ref != 'refs/heads/main'"));
  assert.ok(androidWorkflow.includes('EDUVIA_ANDROID_KEYSTORE_BASE64'));
+});
+
+
+test('Play defaults to course-specific assessment-style practice and keeps original source questions separate',()=>{
+ const start=studio.indexOf('<select id="questionStyle">');
+ const end=studio.indexOf('</select>',start);
+ const selector=studio.slice(start,end);
+ assert.ok(selector.includes('value="assessment" selected'));
+ assert.ok(selector.includes('value="source"'));
+ assert.ok(studio.includes('buildAssessmentStyleProfile(bank)'));
+ assert.ok(studio.includes('generateAssessmentPractice({'));
+ assert.ok(studio.includes('generatedInAssessmentStyle?'));
+ assert.ok(intelligence.includes('generatedInAssessmentStyle: true'));
+ assert.ok(studio.includes('ASSESSMENT-STYLE PRACTICE'));
+ assert.ok(studio.includes('Original questions &amp; tasks from documents'));
+});
+
+test('assessment-style questions are generated from course facts and assessment examples through a locale-neutral AI endpoint',()=>{
+ assert.ok(aiTutor.includes("apiRequest('/v1/intelligence/practice'"));
+ assert.ok(aiTutor.includes('generateAssessmentPractice'));
+ assert.ok(intelligence.includes("url.pathname === '/v1/intelligence/practice'"));
+ assert.ok(intelligence.includes('const ASSESSMENT_PRACTICE_INSTRUCTIONS'));
+ assert.ok(intelligence.includes('Do not assume a national curriculum, country, examination board or regional convention.'));
+ assert.ok(intelligence.includes('Assessment examples are style references only.'));
+ assert.ok(intelligence.includes('different questions about the supplied course facts.'));
+ assert.ok(intelligence.includes('const evidenceItems = Array.isArray(raw && raw.evidence)'));
+ assert.ok(intelligence.includes('normalizedFact.includes(normalizedQuote)'));
+ assert.ok(intelligence.includes('styleExampleId'));
+ assert.ok(intelligence.includes('generatedInAssessmentStyle: true'));
+ assert.ok(intelligence.includes('not official examination questions'));
+});
+
+
+test('assessment style practice uses course facts sampled across all source materials and keeps source questions separate',()=>{
+ assert.ok(quizCore.includes('function buildAssessmentStyleProfile(documentQuestions, options = {})'));
+ assert.ok(quizCore.includes('function selectDistributedSourceFacts(items, limit = 32)'));
+ assert.ok(studio.includes('builder.buildAssessmentStyleProfile(bank)'));
+ assert.ok(studio.includes('builder.selectDistributedSourceFacts(uniqueFacts,32)'));
+ assert.ok(studio.includes('sourceFacts:selectedFacts'));
+ assert.ok(studio.includes('value="assessment" selected'));
+ assert.ok(studio.includes('value="source"'));
+ assert.ok(!studio.includes('value="mcq">Objective questions from assessed concepts'));
+ assert.ok(studio.includes('generatedInAssessmentStyle?'));
+ assert.ok(intelligence.includes('generatedInAssessmentStyle: true'));
+ assert.ok(html.includes('assessment-style=1'));
+ assert.ok(html.includes('ai-tutor.js?v=ai-tutor-2&assessment-style=1'));
+ assert.ok(sw.includes("const CACHE = 'eduvia-v115-assessment-style-practice'"));
+ assert.ok(sw.includes('ai-tutor.js?v=ai-tutor-2&assessment-style=1'));
+});
+
+
+test('assessment-style practice discloses AI transfer, requests consent and prevents duplicate requests',()=>{
+ assert.ok(studio.includes('Assessment-style practice sends selected assessment examples and course excerpts to Eduvia'));
+ assert.ok(studio.includes('window.confirm('));
+ assert.ok(studio.includes('studioPracticeGenerating'));
+ assert.ok(studio.includes('if(studioPracticeGenerating)return;'));
+ assert.ok(studio.includes("button.setAttribute('aria-busy','true')"));
+ assert.ok(studio.includes("studioPracticeGenerating=false"));
+ assert.ok(studio.includes("generatedInAssessmentStyle:true"));
+});
+
+test('generated practice validates verbatim course evidence before returning a source citation',()=>{
+ assert.ok(intelligence.includes('const evidenceItems = Array.isArray(raw && raw.evidence)'));
+ assert.ok(intelligence.includes('normalizedFact.includes(normalizedQuote)'));
+ assert.ok(intelligence.includes('verifiedEvidence'));
+ assert.ok(intelligence.includes('const citations = [...new Set(verifiedEvidence.map(item => item.fact.citation).filter(Boolean))]'));
+ assert.ok(intelligence.includes('not official examination questions'));
 });
